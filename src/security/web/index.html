@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security AI</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --line: #e3e6eb; --text: #16191f; --muted: #5d6573;
+  --accent: #2f5bea; --accent-ink: #ffffff; --code: #f1f3f6;
+  --critical: #b4232a; --high: #d0541c; --medium: #b98900; --low: #2d7a5f; --info: #6a7280;
+  --ok: #2d7a5f; --warn: #b98900; --bad: #b4232a;
+  --radius: 10px; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #2a2f3a; --text: #e7e9ee; --muted: #9aa3b2;
+    --accent: #6d8dff; --accent-ink: #0f1115; --code: #11141a;
+    --critical: #ff6b6b; --high: #ff9a5c; --medium: #f2c94c; --low: #5ccf9e; --info: #9aa3b2;
+    --ok: #5ccf9e; --warn: #f2c94c; --bad: #ff6b6b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; }
+header { display: flex; align-items: center; gap: 16px; padding: 14px 24px;
+  border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+header h1 span { color: var(--muted); font-weight: 400; }
+.status { margin-left: auto; display: flex; gap: 14px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--info); }
+.dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+main { max-width: 1180px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+.tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
+.tabs button { border: 0; background: transparent; color: var(--muted); padding: 7px 14px; cursor: pointer; font: inherit; font-size: 14px; }
+.tabs button.on { background: var(--accent); color: var(--accent-ink); }
+input[type=text], select { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--text); font: inherit; }
+input[type=text] { font-family: var(--mono); font-size: 14px; }
+.drop { border: 1.5px dashed var(--line); border-radius: 8px; padding: 22px; text-align: center; color: var(--muted); cursor: pointer; }
+.drop.over { border-color: var(--accent); color: var(--text); }
+.opts { display: flex; gap: 18px; flex-wrap: wrap; align-items: end; margin-top: 14px; }
+.opts label { font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+.check { display: flex !important; align-items: center; gap: 8px; color: var(--text) !important; font-size: 14px !important; }
+.opts .grow { flex: 1; min-width: 180px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px;
+  padding: 10px 20px; font: inherit; font-weight: 600; cursor: pointer; }
+button.primary:disabled { opacity: .5; cursor: default; }
+button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); border-radius: 8px;
+  padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+.error { color: var(--bad); font-size: 14px; margin-top: 10px; white-space: pre-wrap; }
+.progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 10px 0 6px; }
+.progress div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.progress.indet div { width: 30%; animation: slide 1.2s infinite ease-in-out; }
+@keyframes slide { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.tile { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; background: var(--bg); text-align: left; color: var(--text); font: inherit; }
+.tile.on { outline: 2px solid var(--accent); }
+.tile b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tile span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.meta { font-size: 13px; color: var(--muted); display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0 0; align-items: center; }
+.meta .right { margin-left: auto; display: flex; gap: 8px; }
+.toolbar { display: flex; gap: 10px; margin: 0 0 12px; flex-wrap: wrap; }
+.toolbar input { flex: 1; min-width: 200px; }
+.finding { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; background: var(--panel); }
+.finding summary { list-style: none; cursor: pointer; padding: 11px 14px; display: grid;
+  grid-template-columns: 84px 1fr auto; gap: 12px; align-items: baseline; }
+.finding summary::-webkit-details-marker { display: none; }
+.sev { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 2px 7px;
+  border-radius: 4px; text-align: center; border: 1px solid currentColor; }
+.sev.critical { color: var(--critical); } .sev.high { color: var(--high); } .sev.medium { color: var(--medium); }
+.sev.low { color: var(--low); } .sev.info { color: var(--info); }
+.title { font-weight: 600; }
+.loc { font-family: var(--mono); font-size: 12.5px; color: var(--muted); word-break: break-all; }
+.badges { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.badge { font-size: 11.5px; padding: 1px 7px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.badge.tp { color: var(--bad); border-color: currentColor; } .badge.fp { color: var(--ok); border-color: currentColor; }
+.badge.nr { color: var(--warn); border-color: currentColor; }
+.body { padding: 0 14px 14px 110px; display: grid; gap: 10px; }
+pre { margin: 0; background: var(--code); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px;
+  font: 13px/1.45 var(--mono); overflow-x: auto; white-space: pre; }
+.label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 3px; }
+.triage { border-left: 3px solid var(--accent); padding-left: 12px; }
+.suppressed { opacity: .55; }
+.empty { color: var(--muted); padding: 30px; text-align: center; }
+[hidden] { display: none !important; }
+@media (max-width: 700px) {
+  main { padding: 16px; } .body { padding-left: 14px; }
+  .finding summary { grid-template-columns: 70px 1fr; } .badges { grid-column: 1 / -1; justify-content: flex-start; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Security AI <span>· NeuralForge</span></h1>
+  <div class="status">
+    <span><i class="dot" id="llmDot"></i><span id="llmText">проверяю LLM…</span></span>
+    <span id="toolsText"></span>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Что проверить</h2>
+    <div class="tabs" role="tablist">
+      <button id="tabPath" class="on" type="button">Папка на компьютере</button>
+      <button id="tabZip" type="button">ZIP-архив</button>
+    </div>
+    <div id="paneP">
+      <input type="text" id="path" placeholder="Вставьте путь к папке, например C:\Users\Admin\umaisense-back-main" autocomplete="off" spellcheck="false">
+      <p class="hint">Полный путь к папке проекта. Папки node_modules, .git, venv, dist пропускаются; свои исключения — в файле .nfsecignore.</p>
+    </div>
+    <div id="paneZ" hidden>
+      <div class="drop" id="drop">Перетащите .zip сюда или нажмите, чтобы выбрать (до 50 МБ)</div>
+      <input type="file" id="zip" accept=".zip" hidden>
+    </div>
+    <div class="opts">
+      <label class="check"><input type="checkbox" id="triage"> Разбор ИИ (LLM triage)</label>
+      <label class="grow">Модель<select id="model"></select></label>
+      <label>Язык пояснений<select id="lang"><option value="ru">Русский</option><option value="en">English</option><option value="kk">Қазақша</option></select></label>
+      <label>Макс. находок для ИИ<select id="maxTriage"><option>10</option><option selected>30</option><option>60</option><option>200</option></select></label>
+      <label>Мин. уровень<select id="minSev"><option value="low" selected>low</option><option value="medium">medium</option><option value="high">high</option><option value="critical">critical</option></select></label>
+      <label class="check"><input type="checkbox" id="bandit"> + Bandit</label>
+      <button class="primary" id="run" type="button">Сканировать</button>
+    </div>
+    <div class="error" id="formErr"></div>
+  </section>
+
+  <section class="panel" id="progressPanel" hidden>
+    <h2 id="progTitle">Сканирование</h2>
+    <div class="progress indet" id="bar"><div></div></div>
+    <div class="meta"><span id="progText"></span><span class="right"><button class="ghost" id="cancel" type="button">Остановить разбор</button></span></div>
+  </section>
+
+  <section class="panel" id="resultPanel" hidden>
+    <h2>Результат</h2>
+    <div class="tiles" id="tiles"></div>
+    <div class="meta" id="meta"></div>
+    <div class="error" id="resErr"></div>
+  </section>
+
+  <section id="listPanel" hidden>
+    <div class="toolbar">
+      <input type="text" id="q" placeholder="Поиск: файл, CWE, правило…" autocomplete="off">
+      <select id="verdictFilter" style="width:auto">
+        <option value="">Все вердикты</option>
+        <option value="true_positive">Подтверждено ИИ</option>
+        <option value="needs_review">Нужна проверка</option>
+        <option value="false_positive">Ложные (скрыты по умолчанию)</option>
+        <option value="none">Без разбора ИИ</option>
+      </select>
+    </div>
+    <div id="list"></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const TOKEN = "__NF_TOKEN__";
+const SEVS = ["critical", "high", "medium", "low", "info"];
+const VERDICT = { true_positive: ["подтверждено", "tp"], false_positive: ["ложное", "fp"], needs_review: ["проверить", "nr"] };
+const $ = (id) => document.getElementById(id);
+const state = { mode: "path", file: null, job: null, report: null, sev: null, timer: null };
+
+function el(tag, attrs = {}, ...children) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+  }
+  for (const c of children) if (c != null) n.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return n;
+}
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), "X-NF-Token": TOKEN } });
+  if (!r.ok) {
+    let msg = r.status + " " + r.statusText;
+    try { const j = await r.json(); if (j.detail) msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch {}
+    throw new Error(msg);
+  }
+  return r;
+}
+function remember(k, v) { try { localStorage.setItem("nfsec." + k, v); } catch {} }
+function recall(k) { try { return localStorage.getItem("nfsec." + k); } catch { return null; } }
+
+// ---- status ----
+async function loadStatus() {
+  try {
+    const s = await (await api("/api/status")).json();
+    const sel = $("model"); sel.replaceChildren();
+    const models = s.models.length ? s.models : [s.default_model];
+    const saved = recall("model");
+    for (const m of models) sel.append(el("option", { value: m, text: m }));
+    sel.value = models.includes(saved) ? saved : (models.includes(s.default_model) ? s.default_model : models[0]);
+    $("llmDot").className = "dot " + (s.llm_reachable ? "ok" : "bad");
+    $("llmText").textContent = s.llm_reachable
+      ? `${s.provider}: ${s.models.length || 1} модел${s.models.length === 1 ? "ь" : "и"}`
+      : (s.llm_error || "LLM не настроен") + " — сканирование работает и без ИИ";
+    $("toolsText").textContent = "Bandit: " + (s.bandit ? "есть" : "нет") + " · Semgrep: " + (s.semgrep ? "есть" : "нет");
+    $("bandit").disabled = !s.bandit;
+    if (!$("path").value) $("path").value = recall("path") || "";
+  } catch (e) { $("llmText").textContent = "Ошибка: " + e.message; }
+}
+
+// ---- form ----
+function setMode(m) {
+  state.mode = m;
+  $("tabPath").classList.toggle("on", m === "path"); $("tabZip").classList.toggle("on", m === "zip");
+  $("paneP").hidden = m !== "path"; $("paneZ").hidden = m !== "zip";
+}
+$("tabPath").onclick = () => setMode("path");
+$("tabZip").onclick = () => setMode("zip");
+$("drop").onclick = () => $("zip").click();
+$("zip").onchange = () => pickFile($("zip").files[0]);
+for (const ev of ["dragover", "dragenter"]) $("drop").addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.add("over"); });
+for (const ev of ["dragleave", "drop"]) $("drop").addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.remove("over"); });
+$("drop").addEventListener("drop", (e) => pickFile(e.dataTransfer.files[0]));
+function pickFile(f) {
+  if (!f) return;
+  state.file = f;
+  $("drop").textContent = `${f.name} · ${(f.size / 1048576).toFixed(1)} МБ`;
+}
+
+$("run").onclick = async () => {
+  $("formErr").textContent = "";
+  const fd = new FormData();
+  if (state.mode === "zip") {
+    if (!state.file) { $("formErr").textContent = "Выберите ZIP-архив"; return; }
+    fd.append("file", state.file);
+  } else {
+    const p = $("path").value.trim();
+    if (!p) { $("formErr").textContent = "Укажите путь к папке"; return; }
+    fd.append("path", p); remember("path", p);
+  }
+  fd.append("triage", $("triage").checked);
+  fd.append("model", $("model").value); remember("model", $("model").value);
+  fd.append("lang", $("lang").value);
+  fd.append("max_triage", $("maxTriage").value);
+  fd.append("bandit", $("bandit").checked);
+  fd.append("min_severity", $("minSev").value);
+  $("run").disabled = true;
+  try {
+    state.job = await (await api("/api/scan", { method: "POST", body: fd })).json();
+    showProgress(state.job);
+    poll();
+  } catch (e) { $("formErr").textContent = e.message; $("run").disabled = false; }
+};
+$("cancel").onclick = () => state.job && api(`/api/jobs/${state.job.id}/cancel`, { method: "POST" }).catch(() => {});
+
+// ---- progress ----
+function fmtTime(s) { s = Math.round(s); return s < 60 ? s + " с" : Math.floor(s / 60) + " мин " + (s % 60) + " с"; }
+function showProgress(j) {
+  $("progressPanel").hidden = false;
+  const triage = j.stage === "triage";
+  $("progTitle").textContent = triage ? "Разбор ИИ" : (j.stage === "queued" ? "В очереди" : "Сканирование");
+  $("bar").classList.toggle("indet", !triage || !j.total);
+  $("bar").firstElementChild.style.width = triage && j.total ? (100 * j.done / j.total) + "%" : "";
+  let text = j.target + " · " + fmtTime(j.elapsed);
+  if (triage) {
+    text += ` · ${j.done} из ${j.total}`;
+    if (j.done > 0) text += ` · осталось ≈ ${fmtTime(j.elapsed / j.done * (j.total - j.done))}`;
+    else text += " · первый ответ модели на CPU может занять несколько минут";
+  }
+  $("progText").textContent = text;
+  $("cancel").hidden = !triage;
+}
+async function poll() {
+  clearTimeout(state.timer);
+  try {
+    const j = await (await api(`/api/jobs/${state.job.id}`)).json();
+    state.job = j;
+    if (j.stage === "done") { $("progressPanel").hidden = true; $("run").disabled = false; render(j.report); return; }
+    if (j.stage === "error") { $("progressPanel").hidden = true; $("run").disabled = false; $("formErr").textContent = j.error; return; }
+    showProgress(j);
+  } catch (e) { $("formErr").textContent = e.message; }
+  state.timer = setTimeout(poll, 1500);
+}
+
+// ---- results ----
+function eff(f) { return f.triage ? f.triage.severity : f.severity; }
+function render(report) {
+  state.report = report; state.sev = null;
+  $("resultPanel").hidden = false; $("listPanel").hidden = false;
+  const s = report.summary;
+  const tiles = $("tiles"); tiles.replaceChildren();
+  const all = el("button", { class: "tile on", type: "button" }, el("b", { text: s.active }), el("span", { text: "открыто" }));
+  all.onclick = () => { state.sev = null; markTiles(); renderList(); };
+  tiles.append(all);
+  for (const sev of SEVS) {
+    const t = el("button", { class: "tile", type: "button", "data-sev": sev },
+      el("b", { text: s.by_severity[sev] }), el("span", { class: "sev-" + sev, text: sev }));
+    t.querySelector("b").style.color = `var(--${sev})`;
+    t.onclick = () => { state.sev = state.sev === sev ? null : sev; markTiles(); renderList(); };
+    tiles.append(t);
+  }
+  const meta = $("meta"); meta.replaceChildren(
+    el("span", { text: `${report.files_scanned} файлов` }),
+    el("span", { text: `${(report.duration_ms / 1000).toFixed(1)} с` }),
+    el("span", { text: "сканеры: " + report.scanners.join(", ") }),
+  );
+  if (s.triaged) meta.append(el("span", { text: `ИИ: разобрано ${s.triaged}, ложных ${s.suppressed_false_positives}, без источников ${s.ungrounded_triage}` }));
+  const dl = el("span", { class: "right" });
+  for (const fmt of ["md", "sarif", "json"]) {
+    const b = el("button", { class: "ghost", type: "button", text: "⤓ " + fmt.toUpperCase() });
+    b.onclick = () => download(fmt);
+    dl.append(b);
+  }
+  meta.append(dl);
+  $("resErr").textContent = report.errors.length ? "⚠ " + report.errors.join("\n⚠ ") : "";
+  renderList();
+}
+function markTiles() {
+  for (const t of $("tiles").children) t.classList.toggle("on", (t.dataset.sev || null) === state.sev);
+}
+async function download(fmt) {
+  try {
+    const blob = await (await api(`/api/jobs/${state.job.id}/report.${fmt}`)).blob();
+    const a = el("a", { href: URL.createObjectURL(blob), download: "security-report." + fmt });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  } catch (e) { $("resErr").textContent = e.message; }
+}
+$("q").oninput = () => renderList();
+$("verdictFilter").onchange = () => renderList();
+
+function renderList() {
+  const q = $("q").value.trim().toLowerCase();
+  const vf = $("verdictFilter").value;
+  const rank = (s) => SEVS.indexOf(s);
+  const items = state.report.findings
+    .filter((f) => !state.sev || eff(f) === state.sev)
+    .filter((f) => {
+      const v = f.triage ? f.triage.verdict : "none";
+      if (vf) return v === vf;
+      return v !== "false_positive";
+    })
+    .filter((f) => !q || [f.file, f.cwe, f.rule_id, f.title, f.message].join(" ").toLowerCase().includes(q))
+    .sort((a, b) => rank(eff(a)) - rank(eff(b)) || a.file.localeCompare(b.file) || a.line - b.line);
+  const list = $("list"); list.replaceChildren();
+  if (!items.length) { list.append(el("div", { class: "panel empty", text: "Ничего не найдено по этим фильтрам." })); return; }
+  for (const f of items) list.append(card(f));
+}
+function card(f) {
+  const t = f.triage;
+  const badges = el("span", { class: "badges" }, el("span", { class: "badge", text: f.cwe }));
+  if (f.also_reported_by && f.also_reported_by.length) badges.append(el("span", { class: "badge", text: "+" + f.also_reported_by.join(", ") }));
+  if (t) {
+    const [label, cls] = t.explanation.startsWith("Triage failed") ? ["ИИ: ошибка", "nr"] : (VERDICT[t.verdict] || [t.verdict, "nr"]);
+    badges.append(el("span", { class: "badge " + cls, text: `${label} · ${Math.round(t.confidence * 100)}%` }));
+  }
+  const summary = el("summary", {},
+    el("span", { class: "sev " + eff(f), text: eff(f) }),
+    el("span", {}, el("div", { class: "title", text: f.title }), el("div", { class: "loc", text: `${f.file}:${f.line}` })),
+    badges);
+  const body = el("div", { class: "body" }, el("div", { text: f.message }));
+  if (f.snippet) body.append(el("pre", { text: f.snippet }));
+  body.append(el("div", { class: "loc", text: `правило ${f.rule_id} · ${f.scanner}${f.owasp ? " · " + f.owasp : ""}` }));
+  if (t) {
+    const box = el("div", { class: "triage" });
+    box.append(el("div", { class: "label", text: `Разбор ИИ (${t.model || "LLM"})` + (t.grounded ? "" : " · ⚠ ссылки не из базы знаний") }));
+    box.append(el("div", { text: t.explanation || "—" }));
+    if (t.fix) { box.append(el("div", { class: "label", text: "Как исправить", style: "margin-top:8px" })); box.append(el("pre", { text: t.fix })); }
+    if (t.references && t.references.length) box.append(el("div", { class: "loc", text: "источники: " + t.references.join(", ") }));
+    body.append(box);
+  }
+  return el("details", { class: "finding" + (t && t.verdict === "false_positive" ? " suppressed" : "") }, summary, body);
+}
+
+loadStatus();
+</script>
+</body>
+</html>

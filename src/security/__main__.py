@@ -4,6 +4,7 @@ python -m src.security scan ./my-repo                      # fast, offline, no L
 python -m src.security scan ./my-repo --triage --lang ru   # + LLM triage (Ollama by default)
 python -m src.security scan . --format sarif --out reports --fail-on high   # CI
 python -m src.security kb-ingest                           # load the CWE KB into Postgres
+python -m src.security serve                               # local web app on 127.0.0.1:8765
 """
 
 from __future__ import annotations
@@ -63,6 +64,10 @@ def _parser() -> argparse.ArgumentParser:
         choices=[x.value for x in Severity],
         help="exit 1 if an open finding at or above this severity remains",
     )
+
+    w = sub.add_parser("serve", help="local web app (http://127.0.0.1:8765)")
+    w.add_argument("--port", type=int, default=8765)
+    w.add_argument("--no-browser", action="store_true", help="do not open the browser")
 
     sub.add_parser(
         "kb-ingest",
@@ -150,6 +155,11 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "scan":
         return cmd_scan(args)
+    if args.command == "serve":
+        from src.security.webapp import serve
+
+        serve(port=args.port, open_browser=not args.no_browser)
+        return 0
     return asyncio.run(cmd_kb_ingest())
 
 

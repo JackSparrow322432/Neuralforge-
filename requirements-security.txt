@@ -5,3 +5,7 @@ rank-bm25==0.2.2
 numpy>=1.26.0
 bandit>=1.7.9
 pytest>=8.0
+# local web app: python -m src.security serve
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
