@@ -32,7 +32,8 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field
 
 from src.security.archive import UnsafeArchiveError, safe_extract_zip
 from src.security.findings import Severity
@@ -43,6 +44,18 @@ INDEX_HTML = Path(__file__).parent / "web" / "index.html"
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 MAX_JOBS = 20
+
+
+class ChatMessage(BaseModel):
+    role: str
+    content: str = Field(max_length=20_000)
+
+
+class ChatRequest(BaseModel):
+    messages: list[ChatMessage] = Field(min_length=1, max_length=60)
+    model: str = ""
+    job_id: str = ""  # include this scan's findings as context
+    web: bool = False  # allow internet access (five-stage checked)
 
 
 @dataclass
@@ -213,6 +226,40 @@ def create_app(token: str | None = None) -> FastAPI:
             raise HTTPException(404, "Задача не найдена")
         job.cancel.set()
         return job.public()
+
+    kb_holder: dict = {}
+
+    @app.post("/api/chat")
+    async def chat(req: ChatRequest):
+        from src.security.chat import answer_events, knowledge_for
+        from src.security.knowledge import LocalKnowledge
+
+        kb = kb_holder.setdefault("kb", LocalKnowledge())
+        history = [m.model_dump() for m in req.messages]
+        question = next(
+            (m["content"] for m in reversed(history) if m["role"] == "user"), ""
+        )
+        entries = knowledge_for(question, kb)
+        scan = None
+        if req.job_id:
+            job = jobs.get(req.job_id)
+            if job and job.result is not None and job.stage == "done":
+                scan = job.result
+        async def gen():
+            yield json.dumps(
+                {"type": "kb", "items": [{"id": e.id, "title": e.title} for e in entries]},
+                ensure_ascii=False,
+            ) + "\n"
+            async for event in answer_events(
+                history, entries, scan, req.model.strip() or None, req.web
+            ):
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+
+        return StreamingResponse(
+            gen(),
+            media_type="application/x-ndjson; charset=utf-8",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        )
 
     @app.get("/api/jobs/{job_id}/report.{fmt}")
     def download(job_id: str, fmt: str):
