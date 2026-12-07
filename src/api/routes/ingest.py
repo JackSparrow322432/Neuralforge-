@@ -20,6 +20,7 @@ async def ingest_file(
     chunking_strategy: str = Form(default="recursive"),
     chunk_size: int = Form(default=512),
     chunk_overlap: int = Form(default=50),
+    collection: str = Form(default="default"),
     session: AsyncSession = Depends(get_session),
 ):
     """Ingest a PDF or Markdown file."""
@@ -59,6 +60,7 @@ async def ingest_file(
         source_type=doc_data["source_type"],
         content_hash=doc_data["content_hash"],
         total_chunks=len(chunks),
+        collection=collection,
         metadata_=doc_data["metadata"],
     )
     session.add(doc)
@@ -87,6 +89,7 @@ async def ingest_file(
         total_chunks=len(chunks),
         chunking_strategy=chunking_strategy,
         processing_time_ms=round(elapsed_ms, 2),
+        collection=collection,
     )
 
 
@@ -124,6 +127,7 @@ async def ingest_url(
         source_type=doc_data["source_type"],
         content_hash=doc_data["content_hash"],
         total_chunks=len(chunks),
+        collection=request.collection,
         metadata_=doc_data["metadata"],
     )
     session.add(doc)
@@ -150,4 +154,5 @@ async def ingest_url(
         total_chunks=len(chunks),
         chunking_strategy=request.chunking_strategy,
         processing_time_ms=round(elapsed_ms, 2),
+        collection=request.collection,
     )

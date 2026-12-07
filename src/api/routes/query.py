@@ -1,5 +1,6 @@
 """Query API route — orchestrates the full RAG pipeline."""
 
+import os
 import time
 
 import httpx
@@ -20,7 +21,8 @@ from src.retrieval.fusion import reciprocal_rank_fusion
 from src.retrieval.reranker import rerank
 from src.retrieval.sparse import sparse_search
 
-OLLAMA_URL = "http://localhost:11434"
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3:8b")
 
 router = APIRouter()
 
@@ -39,7 +41,7 @@ async def generate_answer(question: str, context: str) -> dict:
         response = await client.post(
             f"{OLLAMA_URL}/api/generate",
             json={
-                "model": "llama3:8b",
+                "model": OLLAMA_MODEL,
                 "system": SYSTEM_PROMPT.format(context=context),
                 "prompt": question,
                 "stream": False,
@@ -73,16 +75,32 @@ async def query_pipeline(
     retrieval_start = time.perf_counter()
 
     if request.retrieval_mode == "dense":
-        results = await dense_search(request.question, session, top_k=request.top_k * 4)
+        results = await dense_search(
+            request.question,
+            session,
+            top_k=request.top_k * 4,
+            collection=request.collection,
+        )
     elif request.retrieval_mode == "sparse":
-        results = await sparse_search(request.question, session, top_k=request.top_k * 4)
+        results = await sparse_search(
+            request.question,
+            session,
+            top_k=request.top_k * 4,
+            collection=request.collection,
+        )
     else:
         # Hybrid: dense + sparse + RRF fusion
         dense_results = await dense_search(
-            request.question, session, top_k=request.top_k * 4
+            request.question,
+            session,
+            top_k=request.top_k * 4,
+            collection=request.collection,
         )
         sparse_results = await sparse_search(
-            request.question, session, top_k=request.top_k * 4
+            request.question,
+            session,
+            top_k=request.top_k * 4,
+            collection=request.collection,
         )
         results = reciprocal_rank_fusion(
             [dense_results, sparse_results],

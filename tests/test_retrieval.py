@@ -1,7 +1,5 @@
 """Tests for retrieval fusion logic."""
 
-import pytest
-
 from src.retrieval.dense import RetrievalResult
 from src.retrieval.fusion import reciprocal_rank_fusion
 

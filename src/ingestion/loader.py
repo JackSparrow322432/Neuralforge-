@@ -2,7 +2,6 @@
 
 import hashlib
 import io
-from typing import Optional
 
 import httpx
 from pypdf import PdfReader

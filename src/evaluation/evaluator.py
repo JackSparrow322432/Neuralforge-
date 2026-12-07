@@ -12,13 +12,14 @@ Metrics:
 Uses LLM-as-judge pattern with structured output for consistent scoring.
 """
 
-import json
+import os
 import re
 from dataclasses import dataclass
 
 import httpx
 
-OLLAMA_URL = "http://localhost:11434"
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3:8b")
 
 
 @dataclass
@@ -35,7 +36,7 @@ async def _llm_judge(prompt: str) -> str:
         response = await client.post(
             f"{OLLAMA_URL}/api/generate",
             json={
-                "model": "llama3:8b",
+                "model": OLLAMA_MODEL,
                 "prompt": prompt,
                 "stream": False,
                 "options": {"temperature": 0.0, "num_predict": 500},
@@ -60,9 +61,7 @@ def _parse_score(text: str, key: str) -> float:
     return 0.5  # Default if parsing fails
 
 
-async def evaluate_faithfulness(
-    question: str, answer: str, context: str
-) -> float:
+async def evaluate_faithfulness(question: str, answer: str, context: str) -> float:
     """Evaluate whether the answer is grounded in the retrieved context.
 
     Score: 1.0 = fully grounded, 0.0 = completely hallucinated.
@@ -139,9 +138,7 @@ Respond ONLY with JSON: {{"correctness": <score>}}"""
     return _parse_score(result, "correctness")
 
 
-async def evaluate_hallucination(
-    answer: str, context: str
-) -> float:
+async def evaluate_hallucination(answer: str, context: str) -> float:
     """Detect hallucinated claims not supported by context.
 
     Score: 0.0 = no hallucination (best), 1.0 = fully hallucinated (worst).
