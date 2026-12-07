@@ -1,12 +1,13 @@
 """NeuralForge RAG — FastAPI Application Entrypoint."""
 
+import os
 import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from src.api.routes import ingest, query, metrics
+from src.api.routes import ingest, metrics, query, security
 from src.models.database import init_db
 
 
@@ -24,9 +25,17 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Explicit origins: "*" together with credentials lets any site call the API
+# as the logged-in user (found by our own Security AI, CWE-942).
+CORS_ORIGINS = [
+    o.strip()
+    for o in os.getenv("NF_CORS_ORIGINS", "http://localhost:3000").split(",")
+    if o.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -46,6 +55,7 @@ async def add_pipeline_metrics(request, call_next):
 app.include_router(ingest.router, prefix="/api/v1", tags=["Ingestion"])
 app.include_router(query.router, prefix="/api/v1", tags=["Query"])
 app.include_router(metrics.router, prefix="/api/v1", tags=["Metrics"])
+app.include_router(security.router, prefix="/api/v1", tags=["Security AI"])
 
 
 @app.get("/health")

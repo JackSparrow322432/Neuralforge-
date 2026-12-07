@@ -369,6 +369,22 @@ pytest tests/ -v --cov=src
 
 ---
 
+## 🛡 Security AI
+
+NeuralForge also powers a **code auditor**: scanners find candidate weaknesses, hybrid retrieval
+pulls the matching CWE/OWASP knowledge, and an LLM triages each finding with citations that must
+come from the retrieved context. Output: Markdown, JSON and SARIF for GitHub code scanning.
+
+```bash
+python -m src.security scan ./your-repo                     # offline, no LLM
+python -m src.security scan . --triage --lang ru --fail-on high
+```
+
+Prompt-injection-aware triage · secrets always redacted · Zip-Slip-safe upload API ·
+labelled benchmark with vulnerable/safe twins. Details: [docs/security-ai.md](docs/security-ai.md).
+
+---
+
 ## 🗺 Roadmap
 
 - [x] Core RAG pipeline
@@ -382,6 +398,9 @@ pytest tests/ -v --cov=src
 - [ ] A/B testing of chunking strategies
 - [ ] Kubernetes Helm chart
 - [ ] LangSmith / Phoenix integration
+- [x] Domain collections (separate knowledge bases per product)
+- [x] Security AI: scanners + grounded LLM triage + SARIF
+- [ ] Security AI: IDOR checker, full MITRE CWE ingestion, triage benchmark on local models
 
 ---
 

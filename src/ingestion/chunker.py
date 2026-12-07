@@ -29,8 +29,7 @@ class TextChunk:
 
 class BaseChunker(ABC):
     @abstractmethod
-    def chunk(self, text: str) -> list[TextChunk]:
-        ...
+    def chunk(self, text: str) -> list[TextChunk]: ...
 
     @staticmethod
     def _estimate_tokens(text: str) -> int:

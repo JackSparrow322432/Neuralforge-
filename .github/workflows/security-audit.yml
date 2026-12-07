@@ -1,0 +1,35 @@
+name: Security audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write  # upload SARIF to GitHub code scanning
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install auditor dependencies
+        run: pip install httpx rank-bm25 bandit
+      # Fast, offline scan (no LLM). Add --triage with a self-hosted runner + Ollama.
+      - name: Run NeuralForge Security AI
+        run: |
+          python -m src.security scan . --bandit --format md,sarif --out reports --fail-on critical
+      - name: Upload SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: reports/security-report.sarif
+          category: neuralforge-security-ai
+      - name: Job summary
+        if: always()
+        run: cat reports/security-report.md >> "$GITHUB_STEP_SUMMARY"
