@@ -4,8 +4,6 @@ BM25 captures exact keyword matches that dense retrieval might miss,
 especially for domain-specific terms, acronyms, and proper nouns.
 """
 
-from dataclasses import dataclass
-
 import numpy as np
 from rank_bm25 import BM25Okapi
 from sqlalchemy import text
@@ -23,15 +21,16 @@ class BM25Index:
         self._contents: list[str] = []
         self._doc_names: list[str] = []
 
-    async def build(self, session: AsyncSession):
-        """Build BM25 index from all chunks in the database."""
+    async def build(self, session: AsyncSession, collection: str | None = None):
+        """Build BM25 index from chunks in the database (optionally one collection)."""
         sql = text("""
             SELECT c.id, c.content, d.filename
             FROM chunks c
             JOIN documents d ON d.id = c.document_id
+            WHERE (CAST(:collection AS TEXT) IS NULL OR d.collection = :collection)
             ORDER BY c.id
         """)
-        result = await session.execute(sql)
+        result = await session.execute(sql, {"collection": collection})
         rows = result.fetchall()
 
         self._chunk_ids = [r.id for r in rows]
@@ -39,7 +38,7 @@ class BM25Index:
         self._doc_names = [r.filename for r in rows]
 
         tokenized = [doc.lower().split() for doc in self._contents]
-        self._index = BM25Okapi(tokenized)
+        self._index = BM25Okapi(tokenized) if tokenized else None
 
     def search(self, query: str, top_k: int = 20) -> list[RetrievalResult]:
         if self._index is None:
@@ -63,16 +62,18 @@ class BM25Index:
         ]
 
 
-# Singleton index instance
-_bm25_index = BM25Index()
+# One index per collection (None = all documents)
+_bm25_indexes: dict[str | None, BM25Index] = {}
 
 
 async def sparse_search(
     query: str,
     session: AsyncSession,
     top_k: int = 20,
+    collection: str | None = None,
 ) -> list[RetrievalResult]:
     """Search using BM25 sparse retrieval."""
-    # Rebuild index if needed (in production, cache with invalidation)
-    await _bm25_index.build(session)
-    return _bm25_index.search(query, top_k)
+    # Rebuild index on each call (in production, cache with invalidation)
+    index = _bm25_indexes.setdefault(collection, BM25Index())
+    await index.build(session, collection)
+    return index.search(query, top_k)

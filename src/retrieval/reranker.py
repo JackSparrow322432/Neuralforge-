@@ -51,7 +51,7 @@ def rerank(
 
     # Attach rerank scores and sort
     scored_results = []
-    for result, score in zip(results, scores):
+    for result, score in zip(results, scores, strict=True):
         scored_results.append(
             RetrievalResult(
                 chunk_id=result.chunk_id,

@@ -20,21 +20,21 @@ async def ingest_file(
     chunking_strategy: str = Form(default="recursive"),
     chunk_size: int = Form(default=512),
     chunk_overlap: int = Form(default=50),
+    collection: str = Form(default="default"),
     session: AsyncSession = Depends(get_session),
 ):
     """Ingest a PDF or Markdown file."""
     start = time.perf_counter()
     file_bytes = await file.read()
+    filename = file.filename or "upload"
 
     # Detect file type and load
-    if file.filename.endswith(".pdf"):
-        doc_data = await DocumentLoader.load_pdf(file_bytes, file.filename)
-    elif file.filename.endswith((".md", ".markdown")):
-        doc_data = await DocumentLoader.load_markdown(file_bytes, file.filename)
+    if filename.endswith(".pdf"):
+        doc_data = await DocumentLoader.load_pdf(file_bytes, filename)
+    elif filename.endswith((".md", ".markdown")):
+        doc_data = await DocumentLoader.load_markdown(file_bytes, filename)
     else:
-        raise HTTPException(
-            status_code=400, detail="Unsupported file type. Use PDF or Markdown."
-        )
+        raise HTTPException(status_code=400, detail="Unsupported file type. Use PDF or Markdown.")
 
     # Check for duplicate
     from sqlalchemy import select
@@ -59,13 +59,14 @@ async def ingest_file(
         source_type=doc_data["source_type"],
         content_hash=doc_data["content_hash"],
         total_chunks=len(chunks),
+        collection=collection,
         metadata_=doc_data["metadata"],
     )
     session.add(doc)
     await session.flush()
 
     # Save chunks with embeddings
-    for chunk, embedding in zip(chunks, embeddings):
+    for chunk, embedding in zip(chunks, embeddings, strict=True):
         db_chunk = Chunk(
             document_id=doc.id,
             content=chunk.content,
@@ -87,6 +88,7 @@ async def ingest_file(
         total_chunks=len(chunks),
         chunking_strategy=chunking_strategy,
         processing_time_ms=round(elapsed_ms, 2),
+        collection=collection,
     )
 
 
@@ -101,7 +103,7 @@ async def ingest_url(
     try:
         doc_data = await DocumentLoader.load_url(request.url)
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Failed to fetch URL: {e}")
+        raise HTTPException(status_code=400, detail=f"Failed to fetch URL: {e}") from e
 
     # Check duplicate
     from sqlalchemy import select
@@ -112,9 +114,7 @@ async def ingest_url(
     if existing.scalar_one_or_none():
         raise HTTPException(status_code=409, detail="Document already ingested.")
 
-    chunker = get_chunker(
-        request.chunking_strategy, request.chunk_size, request.chunk_overlap
-    )
+    chunker = get_chunker(request.chunking_strategy, request.chunk_size, request.chunk_overlap)
     chunks = chunker.chunk(doc_data["text"])
     texts = [c.content for c in chunks]
     embeddings = embed_documents(texts)
@@ -124,12 +124,13 @@ async def ingest_url(
         source_type=doc_data["source_type"],
         content_hash=doc_data["content_hash"],
         total_chunks=len(chunks),
+        collection=request.collection,
         metadata_=doc_data["metadata"],
     )
     session.add(doc)
     await session.flush()
 
-    for chunk, embedding in zip(chunks, embeddings):
+    for chunk, embedding in zip(chunks, embeddings, strict=True):
         db_chunk = Chunk(
             document_id=doc.id,
             content=chunk.content,
@@ -150,4 +151,5 @@ async def ingest_url(
         total_chunks=len(chunks),
         chunking_strategy=request.chunking_strategy,
         processing_time_ms=round(elapsed_ms, 2),
+        collection=request.collection,
     )

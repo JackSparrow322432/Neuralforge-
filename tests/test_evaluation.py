@@ -1,7 +1,5 @@
 """Tests for evaluation engine score parsing."""
 
-import pytest
-
 from src.evaluation.evaluator import _parse_score
 
 

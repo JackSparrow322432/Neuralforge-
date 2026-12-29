@@ -42,9 +42,7 @@ def embed_query(
 ) -> np.ndarray:
     """Embed a search query with BGE instruction prefix."""
     model = get_embedding_model(model_name)
-    instruction = (
-        "Represent this sentence for searching relevant passages: " + query
-    )
+    instruction = "Represent this sentence for searching relevant passages: " + query
     embedding = model.encode(
         [instruction],
         normalize_embeddings=True,

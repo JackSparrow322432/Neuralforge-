@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 
-import numpy as np
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,8 +22,9 @@ async def dense_search(
     session: AsyncSession,
     top_k: int = 20,
     model_name: str = "BAAI/bge-large-en-v1.5",
+    collection: str | None = None,
 ) -> list[RetrievalResult]:
-    """Search using pgvector cosine similarity."""
+    """Search using pgvector cosine similarity, optionally within one collection."""
     query_embedding = embed_query(query, model_name)
     embedding_str = "[" + ",".join(str(x) for x in query_embedding) + "]"
 
@@ -32,16 +32,19 @@ async def dense_search(
         SELECT
             c.id,
             c.content,
-            1 - (c.embedding <=> :embedding::vector) AS score,
+            1 - (c.embedding <=> CAST(:embedding AS vector)) AS score,
             d.filename
         FROM chunks c
         JOIN documents d ON d.id = c.document_id
-        ORDER BY c.embedding <=> :embedding::vector
+        WHERE (CAST(:collection AS TEXT) IS NULL OR d.collection = :collection)
+        ORDER BY c.embedding <=> CAST(:embedding AS vector)
         LIMIT :top_k
     """)
+    # NB: ``:embedding::vector`` is parsed by SQLAlchemy as a bind named
+    # ``embedding:`` and breaks under asyncpg; CAST(... AS vector) is safe.
 
     result = await session.execute(
-        sql, {"embedding": embedding_str, "top_k": top_k}
+        sql, {"embedding": embedding_str, "top_k": top_k, "collection": collection}
     )
 
     return [

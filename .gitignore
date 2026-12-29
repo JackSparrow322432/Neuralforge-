@@ -24,7 +24,7 @@ venv/
 pgdata/
 
 # Models cache
-models/
+/models/
 .cache/
 
 # Coverage
@@ -42,3 +42,6 @@ Thumbs.db
 
 # Docker
 ollama_data/
+
+# Security AI reports
+reports/

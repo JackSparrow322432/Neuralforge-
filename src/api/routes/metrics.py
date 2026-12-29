@@ -60,13 +60,18 @@ async def get_metric_trend(
 ):
     """Time series data for a specific metric."""
     valid_metrics = {
-        "faithfulness", "relevance", "answer_correctness",
-        "hallucination_score", "total_latency_ms",
-        "retrieval_latency_ms", "generation_latency_ms",
+        "faithfulness",
+        "relevance",
+        "answer_correctness",
+        "hallucination_score",
+        "total_latency_ms",
+        "retrieval_latency_ms",
+        "generation_latency_ms",
     }
 
     if metric_name not in valid_metrics:
         from fastapi import HTTPException
+
         raise HTTPException(
             status_code=400,
             detail=f"Invalid metric. Choose from: {valid_metrics}",
@@ -88,8 +93,7 @@ async def get_metric_trend(
     return MetricsTrend(
         metric_name=metric_name,
         data_points=[
-            TimeSeriesPoint(timestamp=row.created_at, value=float(row[1]))
-            for row in reversed(rows)
+            TimeSeriesPoint(timestamp=row.created_at, value=float(row[1])) for row in reversed(rows)
         ],
     )
 
@@ -101,9 +105,7 @@ async def get_recent_queries(
 ):
     """Recent query logs with full metrics."""
     result = await session.execute(
-        select(QueryLog)
-        .order_by(QueryLog.created_at.desc())
-        .limit(limit)
+        select(QueryLog).order_by(QueryLog.created_at.desc()).limit(limit)
     )
     logs = result.scalars().all()
 

@@ -3,7 +3,7 @@ version: "3.9"
 services:
   # --- PostgreSQL with pgvector ---
   postgres:
-    image: ankane/pgvector:latest
+    image: pgvector/pgvector:pg16  # ankane/pgvector is deprecated; HNSW needs pgvector >= 0.5
     container_name: neuralforge-db
     environment:
       POSTGRES_USER: postgres

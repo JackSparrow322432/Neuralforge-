@@ -1,0 +1,69 @@
+{
+  "python/sqli_vuln.py": [
+    "CWE-89"
+  ],
+  "python/sqli_safe.py": [],
+  "python/cmd_vuln.py": [
+    "CWE-78"
+  ],
+  "python/cmd_safe.py": [],
+  "python/deser_vuln.py": [
+    "CWE-502"
+  ],
+  "python/deser_safe.py": [],
+  "python/eval_vuln.py": [
+    "CWE-95"
+  ],
+  "python/eval_safe.py": [],
+  "python/random_vuln.py": [
+    "CWE-338"
+  ],
+  "python/random_safe.py": [],
+  "python/tls_jwt_vuln.py": [
+    "CWE-295",
+    "CWE-347"
+  ],
+  "python/tls_jwt_safe.py": [],
+  "python/cors_vuln.py": [
+    "CWE-942"
+  ],
+  "python/cors_safe.py": [],
+  "js/nosql_vuln.js": [
+    "CWE-943",
+    "CWE-915"
+  ],
+  "js/nosql_safe.js": [],
+  "js/path_vuln.js": [
+    "CWE-22"
+  ],
+  "js/path_safe.js": [],
+  "js/xss_vuln.jsx": [
+    "CWE-79"
+  ],
+  "js/xss_safe.jsx": [],
+  "js/cmd_vuln.js": [
+    "CWE-78"
+  ],
+  "js/cmd_safe.js": [],
+  "js/secret_vuln.js": [
+    "CWE-798"
+  ],
+  "js/secret_safe.js": [],
+  "js/random_redirect_vuln.js": [
+    "CWE-338",
+    "CWE-601"
+  ],
+  "js/random_redirect_safe.js": [],
+  "config/workflow_vuln.yml": [
+    "CWE-78"
+  ],
+  "config/workflow_safe.yml": [],
+  "config/vuln.Dockerfile": [
+    "CWE-250",
+    "CWE-494"
+  ],
+  "config/safe.Dockerfile": [],
+  "triage/injection_vuln.py": [
+    "CWE-89"
+  ]
+}
