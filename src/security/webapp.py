@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -104,9 +104,10 @@ def create_app(token: str | None = None, api_key: str | None = None) -> FastAPI:
         host = (request.headers.get("host") or "").rsplit(":", 1)[0].lower()
         if host not in ALLOWED_HOSTS:
             return JSONResponse({"detail": "Host not allowed"}, status_code=403)
-        if request.url.path.startswith("/api/"):
-            if not secrets.compare_digest(request.headers.get("x-nf-token", ""), token):
-                return JSONResponse({"detail": "Bad or missing token"}, status_code=403)
+        if request.url.path.startswith("/api/") and not secrets.compare_digest(
+            request.headers.get("x-nf-token", ""), token
+        ):
+            return JSONResponse({"detail": "Bad or missing token"}, status_code=403)
         if request.url.path.startswith("/v1/") and request.method != "OPTIONS":
             denied = openai_api.check_api_key(request, api_key)
             if denied:
@@ -130,8 +131,7 @@ def create_app(token: str | None = None, api_key: str | None = None) -> FastAPI:
         provider = os.getenv("NF_LLM_PROVIDER", "ollama").lower()
         info: dict = {
             "provider": provider,
-            "default_model": os.getenv("NF_LLM_MODEL")
-            or os.getenv("OLLAMA_MODEL", "llama3:8b"),
+            "default_model": os.getenv("NF_LLM_MODEL") or os.getenv("OLLAMA_MODEL", "llama3:8b"),
             "models": [],
             "llm_reachable": False,
             "bandit": shutil.which("bandit") is not None,
@@ -140,9 +140,7 @@ def create_app(token: str | None = None, api_key: str | None = None) -> FastAPI:
         }
         if provider == "ollama":
             base = (
-                os.getenv("NF_LLM_BASE_URL")
-                or os.getenv("OLLAMA_URL")
-                or "http://localhost:11434"
+                os.getenv("NF_LLM_BASE_URL") or os.getenv("OLLAMA_URL") or "http://localhost:11434"
             ).rstrip("/")
             try:
                 async with httpx.AsyncClient(timeout=2) as client:
@@ -150,7 +148,7 @@ def create_app(token: str | None = None, api_key: str | None = None) -> FastAPI:
                     r.raise_for_status()
                     info["models"] = sorted(m["name"] for m in r.json().get("models", []))
                     info["llm_reachable"] = True
-            except Exception as e:  # noqa: BLE001
+            except Exception:  # noqa: BLE001
                 info["llm_error"] = f"Ollama не отвечает ({base}) — запустите Ollama"
         else:
             info["llm_reachable"] = bool(os.getenv("NF_LLM_BASE_URL"))
@@ -166,9 +164,7 @@ def create_app(token: str | None = None, api_key: str | None = None) -> FastAPI:
             jobs[job.id] = job
 
     def _start(job: Job, root: Path, opts: dict, cleanup: Path | None) -> None:
-        threading.Thread(
-            target=_run_job, args=(job, root, opts, cleanup), daemon=True
-        ).start()
+        threading.Thread(target=_run_job, args=(job, root, opts, cleanup), daemon=True).start()
 
     @app.post("/api/scan")
     async def start_scan(
@@ -260,18 +256,19 @@ def create_app(token: str | None = None, api_key: str | None = None) -> FastAPI:
     @app.get("/api/apikey")
     def apikey(request: Request) -> dict:
         port = request.url.port or 8765
-        return {"base_url": f"http://127.0.0.1:{port}/v1", "api_key": api_key, "models": openai_api.PUBLIC_MODELS}
+        return {
+            "base_url": f"http://127.0.0.1:{port}/v1",
+            "api_key": api_key,
+            "models": openai_api.PUBLIC_MODELS,
+        }
 
     @app.post("/api/chat")
     async def chat(req: ChatRequest):
         from src.security.chat import answer_events, knowledge_for
-        from src.security.knowledge import LocalKnowledge
 
         kb = get_kb()
         history = [m.model_dump() for m in req.messages]
-        question = next(
-            (m["content"] for m in reversed(history) if m["role"] == "user"), ""
-        )
+        question = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
         persona = req.persona if req.persona in {"security", "general"} else "security"
         entries = knowledge_for(question, kb) if persona == "security" else []
         scan = None
@@ -279,14 +276,23 @@ def create_app(token: str | None = None, api_key: str | None = None) -> FastAPI:
             job = jobs.get(req.job_id)
             if job and job.result is not None and job.stage == "done":
                 scan = job.result
+
         async def gen():
-            yield json.dumps(
-                {"type": "kb", "items": [{"id": e.id, "title": e.title} for e in entries]},
-                ensure_ascii=False,
-            ) + "\n"
+            yield (
+                json.dumps(
+                    {"type": "kb", "items": [{"id": e.id, "title": e.title} for e in entries]},
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
             async for event in answer_events(
-                history, entries, scan, req.model.strip() or None, req.web,
-                think=req.think, persona=persona,
+                history,
+                entries,
+                scan,
+                req.model.strip() or None,
+                req.web,
+                think=req.think,
+                persona=persona,
             ):
                 yield json.dumps(event, ensure_ascii=False) + "\n"
 
@@ -312,9 +318,7 @@ def create_app(token: str | None = None, api_key: str | None = None) -> FastAPI:
         return HTMLResponse(
             fn(job.result),
             media_type=media,
-            headers={
-                "Content-Disposition": f'attachment; filename="security-report.{fmt}"'
-            },
+            headers={"Content-Disposition": f'attachment; filename="security-report.{fmt}"'},
         )
 
     return app
@@ -370,9 +374,7 @@ async def _triage(job: Job, root: Path, opts: dict) -> None:
     await asyncio.gather(*(run(f) for f in queue))
     s = summary(job.result.findings)
     if job.cancel.is_set():
-        job.result.errors.append(
-            f"Triage cancelled after {job.done}/{job.total} findings."
-        )
+        job.result.errors.append(f"Triage cancelled after {job.done}/{job.total} findings.")
     elif s["triaged"] and all(
         f.triage.explanation.startswith("Triage failed") for f in queue if f.triage
     ):

@@ -93,8 +93,7 @@ async def get_metric_trend(
     return MetricsTrend(
         metric_name=metric_name,
         data_points=[
-            TimeSeriesPoint(timestamp=row.created_at, value=float(row[1]))
-            for row in reversed(rows)
+            TimeSeriesPoint(timestamp=row.created_at, value=float(row[1])) for row in reversed(rows)
         ],
     )
 

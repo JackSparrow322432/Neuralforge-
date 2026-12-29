@@ -8,10 +8,10 @@ import pytest
 
 pytest.importorskip("fastapi")
 pytest.importorskip("multipart")
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from src.security.benchmark import BENCH_DIR  # noqa: E402
-from src.security.webapp import create_app  # noqa: E402
+from src.security.benchmark import BENCH_DIR
+from src.security.webapp import create_app
 
 TOKEN = "test-token"
 H = {"X-NF-Token": TOKEN}
@@ -149,9 +149,7 @@ def test_chat_requires_token(client):
 
 def test_chat_dead_llm_explains(client, monkeypatch):
     monkeypatch.setenv("NF_LLM_BASE_URL", "http://127.0.0.1:9")
-    r = client.post(
-        "/api/chat", json={"messages": [{"role": "user", "content": "hi"}]}, headers=H
-    )
+    r = client.post("/api/chat", json={"messages": [{"role": "user", "content": "hi"}]}, headers=H)
     assert r.status_code == 200 and "Модель не ответила" in r.text
 
 

@@ -56,8 +56,7 @@ async def generate_answer(question: str, context: str) -> dict:
 
         return {
             "answer": data["response"],
-            "total_tokens": data.get("prompt_eval_count", 0)
-            + data.get("eval_count", 0),
+            "total_tokens": data.get("prompt_eval_count", 0) + data.get("eval_count", 0),
             "prompt_tokens": data.get("prompt_eval_count", 0),
             "completion_tokens": data.get("eval_count", 0),
         }
@@ -133,9 +132,7 @@ async def query_pipeline(
 
     if request.eval:
         context_chunks = [r.content for r in reranked]
-        scores = await evaluate_response(
-            request.question, gen_result["answer"], context_chunks
-        )
+        scores = await evaluate_response(request.question, gen_result["answer"], context_chunks)
         eval_result = EvaluationResult(
             faithfulness=round(scores.faithfulness, 3),
             relevance=round(scores.relevance, 3),

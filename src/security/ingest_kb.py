@@ -40,9 +40,7 @@ async def ingest_security_kb() -> int:
         if any(d.content_hash == content_hash for d in existing):
             return 0
         if existing:
-            await session.execute(
-                delete(Document).where(Document.id.in_([d.id for d in existing]))
-            )
+            await session.execute(delete(Document).where(Document.id.in_([d.id for d in existing])))
 
         embeddings = embed_documents([c.content for c in chunks])
         doc = Document(
@@ -55,7 +53,7 @@ async def ingest_security_kb() -> int:
         )
         session.add(doc)
         await session.flush()
-        for c, emb in zip(chunks, embeddings):
+        for c, emb in zip(chunks, embeddings, strict=True):
             session.add(
                 Chunk(
                     document_id=doc.id,

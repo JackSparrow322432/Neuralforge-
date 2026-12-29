@@ -39,8 +39,8 @@ class OllamaClient:
         base_url: str | None = None,
         timeout: float | None = None,
     ):
-        self.model = (
-            model or os.getenv("NF_LLM_MODEL") or os.getenv("OLLAMA_MODEL", "llama3:8b")
+        self.model: str = (
+            model or os.getenv("NF_LLM_MODEL") or os.getenv("OLLAMA_MODEL") or "llama3:8b"
         )
         self.base_url = (
             base_url
@@ -84,9 +84,9 @@ class OpenAICompatibleClient:
         api_key: str | None = None,
         timeout: float | None = None,
     ):
-        self.model = model or os.getenv("NF_LLM_MODEL", "gpt-4o-mini")
+        self.model: str = model or os.getenv("NF_LLM_MODEL") or "gpt-4o-mini"
         self.base_url = (
-            base_url or os.getenv("NF_LLM_BASE_URL", "http://localhost:8001/v1")
+            base_url or os.getenv("NF_LLM_BASE_URL") or "http://localhost:8001/v1"
         ).rstrip("/")
         self.api_key = api_key or os.getenv("NF_LLM_API_KEY", "")
         self.timeout = timeout or _env_float("NF_LLM_TIMEOUT", 180)

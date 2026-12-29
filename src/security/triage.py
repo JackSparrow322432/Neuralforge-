@@ -97,20 +97,14 @@ def code_context(root: Path, finding: Finding, radius: int = CONTEXT_LINES) -> s
     end = min(len(lines), (finding.end_line or finding.line) + radius)
     numbered = []
     for i in range(start, end):
-        marker = (
-            ">>"
-            if finding.line - 1 <= i <= (finding.end_line or finding.line) - 1
-            else "  "
-        )
+        marker = ">>" if finding.line - 1 <= i <= (finding.end_line or finding.line) - 1 else "  "
         numbered.append(f"{marker}{i + 1:>5} | {lines[i]}")
     return redact_secrets("\n".join(numbered))
 
 
 def build_prompt(finding: Finding, context: str, kb: list[KBEntry]) -> str:
     safe_context = context.replace("</untrusted_code>", "<\\/untrusted_code>")
-    knowledge = (
-        "\n\n".join(f'<entry id="{e.id}">\n{e.text}\n</entry>' for e in kb) or "(none)"
-    )
+    knowledge = "\n\n".join(f'<entry id="{e.id}">\n{e.text}\n</entry>' for e in kb) or "(none)"
     agreement = ", ".join([finding.scanner, *finding.also_reported_by])
     return f"""<finding>
 rule: {finding.rule_id}
@@ -134,9 +128,7 @@ message: {finding.message}
 Triage this finding. Reply with the JSON object only."""
 
 
-def parse_triage(
-    raw: str, finding: Finding, allowed_refs: set[str], model: str
-) -> Triage:
+def parse_triage(raw: str, finding: Finding, allowed_refs: set[str], model: str) -> Triage:
     match = re.search(r"\{.*\}", raw, re.DOTALL)
     try:
         data = json.loads(match.group(0)) if match else {}
@@ -161,9 +153,7 @@ def parse_triage(
     except (TypeError, ValueError):
         confidence = 0.5
 
-    refs = [
-        str(r).strip().upper() for r in data.get("references", []) if str(r).strip()
-    ]
+    refs = [str(r).strip().upper() for r in data.get("references", []) if str(r).strip()]
     grounded = all(r in allowed_refs for r in refs)
     if not grounded:
         confidence *= 0.7
@@ -190,9 +180,7 @@ async def triage_finding(
 ) -> Triage:
     kb = await knowledge.lookup(finding, top_k=config.kb_top_k)
     prompt = build_prompt(finding, code_context(root, finding), kb)
-    system = SYSTEM_PROMPT.replace(
-        "{language}", LANG_NAMES.get(config.language, config.language)
-    )
+    system = SYSTEM_PROMPT.replace("{language}", LANG_NAMES.get(config.language, config.language))
     try:
         raw = await llm.complete(system, prompt)
     except Exception as e:  # noqa: BLE001 — a dead LLM must not lose the scan results

@@ -5,11 +5,11 @@ import json
 import pytest
 
 pytest.importorskip("fastapi")
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from src.security import chat  # noqa: E402
-from src.security.openai_api import resolve_model  # noqa: E402
-from src.security.webapp import create_app  # noqa: E402
+from src.security import chat
+from src.security.openai_api import resolve_model
+from src.security.webapp import create_app
 
 KEY = "nf-test-key"
 AUTH = {"Authorization": f"Bearer {KEY}"}
@@ -72,9 +72,9 @@ def test_completion_non_stream_with_reasoning(client):
 def test_completion_stream_sse(client):
     body = {"model": "nf-reasoner", "stream": True, "messages": [{"role": "user", "content": "hi"}]}
     r = client.post("/v1/chat/completions", json=body, headers=AUTH)
-    lines = [l[6:] for l in r.text.splitlines() if l.startswith("data: ")]
+    lines = [ln[6:] for ln in r.text.splitlines() if ln.startswith("data: ")]
     assert lines[-1] == "[DONE]"
-    chunks = [json.loads(l) for l in lines[:-1]]
+    chunks = [json.loads(ln) for ln in lines[:-1]]
     deltas = [c["choices"][0]["delta"] for c in chunks]
     assert "".join(d.get("content", "") for d in deltas) == "Привет!"
     assert "".join(d.get("reasoning_content", "") for d in deltas) == "Сначала подумаю. "
@@ -121,7 +121,9 @@ def test_works_with_official_openai_sdk(monkeypatch):
                 break
             _t.sleep(0.05)
         sdk = openai.OpenAI(base_url=f"http://127.0.0.1:{port}/v1", api_key=KEY)
-        r = sdk.chat.completions.create(model="nf-chat", messages=[{"role": "user", "content": "hi"}])
+        r = sdk.chat.completions.create(
+            model="nf-chat", messages=[{"role": "user", "content": "hi"}]
+        )
         assert r.choices[0].message.content == "Привет!"
         stream = sdk.chat.completions.create(
             model="nf-reasoner", stream=True, messages=[{"role": "user", "content": "hi"}]

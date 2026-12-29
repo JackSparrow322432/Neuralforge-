@@ -74,7 +74,7 @@ def _resolve_public(host: str) -> list[str]:
         infos = socket.getaddrinfo(host, None)
     except socket.gaierror as e:
         raise BlockedURL(f"не удалось разрешить {host}") from e
-    ips = sorted({i[4][0] for i in infos})
+    ips = sorted({str(i[4][0]) for i in infos})
     for ip in ips:
         addr = ipaddress.ip_address(ip.split("%")[0])
         if not addr.is_global:
@@ -146,7 +146,18 @@ async def safe_fetch(
 
 # ---------------------------------------------------------------- stage 3
 class _TextExtractor(HTMLParser):
-    SKIP = {"script", "style", "noscript", "template", "svg", "iframe", "head", "nav", "footer", "form"}
+    SKIP = {
+        "script",
+        "style",
+        "noscript",
+        "template",
+        "svg",
+        "iframe",
+        "head",
+        "nav",
+        "footer",
+        "form",
+    }
     BLOCK = {"p", "div", "li", "br", "h1", "h2", "h3", "h4", "tr", "section", "article", "td"}
 
     def __init__(self):
@@ -212,16 +223,52 @@ def clean_content(text: str) -> tuple[str, int]:
 
 # ---------------------------------------------------------------- stage 4
 TRUSTED_SUFFIXES = (
-    ".gov", ".gov.kz", ".edu", ".mil", ".int", "egov.kz", "adilet.zan.kz", "stat.gov.kz",
-    "nist.gov", "cisa.gov", "mitre.org", "owasp.org", "first.org", "cert.org",
-    "open-meteo.com", "kazhydromet.kz", "who.int", "europa.eu", "un.org",
+    ".gov",
+    ".gov.kz",
+    ".edu",
+    ".mil",
+    ".int",
+    "egov.kz",
+    "adilet.zan.kz",
+    "stat.gov.kz",
+    "nist.gov",
+    "cisa.gov",
+    "mitre.org",
+    "owasp.org",
+    "first.org",
+    "cert.org",
+    "open-meteo.com",
+    "kazhydromet.kz",
+    "who.int",
+    "europa.eu",
+    "un.org",
 )
 REPUTABLE_SUFFIXES = (
-    "wikipedia.org", "github.com", "githubusercontent.com", "python.org", "nodejs.org",
-    "mozilla.org", "developer.mozilla.org", "microsoft.com", "google.com", "cloudflare.com",
-    "postgresql.org", "mongodb.com", "docker.com", "kubernetes.io", "rust-lang.org",
-    "stackoverflow.com", "reuters.com", "apnews.com", "bbc.com", "bbc.co.uk",
-    "tengrinews.kz", "zakon.kz", "kapital.kz", "inform.kz", "kursiv.media",
+    "wikipedia.org",
+    "github.com",
+    "githubusercontent.com",
+    "python.org",
+    "nodejs.org",
+    "mozilla.org",
+    "developer.mozilla.org",
+    "microsoft.com",
+    "google.com",
+    "cloudflare.com",
+    "postgresql.org",
+    "mongodb.com",
+    "docker.com",
+    "kubernetes.io",
+    "rust-lang.org",
+    "stackoverflow.com",
+    "reuters.com",
+    "apnews.com",
+    "bbc.com",
+    "bbc.co.uk",
+    "tengrinews.kz",
+    "zakon.kz",
+    "kapital.kz",
+    "inform.kz",
+    "kursiv.media",
 )
 
 
@@ -232,7 +279,10 @@ def domain_of(url: str) -> str:
 
 def credibility(url: str) -> tuple[str, int]:
     d = domain_of(url)
-    if any(d == s.lstrip(".") or d.endswith(s if s.startswith(".") else "." + s) for s in TRUSTED_SUFFIXES):
+    if any(
+        d == s.lstrip(".") or d.endswith(s if s.startswith(".") else "." + s)
+        for s in TRUSTED_SUFFIXES
+    ):
         return "официальный", 3
     if any(d == s or d.endswith("." + s) for s in REPUTABLE_SUFFIXES):
         return "надёжный", 2
@@ -262,7 +312,9 @@ class WebReport:
     hops: int = 0
 
 
-async def ddg_search(query: str, client: httpx.AsyncClient, limit: int = 6) -> list[tuple[str, str, str]]:
+async def ddg_search(
+    query: str, client: httpx.AsyncClient, limit: int = 6
+) -> list[tuple[str, str, str]]:
     """(url, title, snippet) from DuckDuckGo's HTML endpoint."""
     f = await safe_fetch(
         "https://html.duckduckgo.com/html/", client, method="POST", data={"q": query, "kl": "ru-ru"}
@@ -290,12 +342,32 @@ async def ddg_search(query: str, client: httpx.AsyncClient, limit: int = 6) -> l
 
 
 WEATHER_CODES = {
-    0: "ясно", 1: "преимущественно ясно", 2: "переменная облачность", 3: "пасмурно",
-    45: "туман", 48: "изморозь", 51: "слабая морось", 53: "морось", 55: "сильная морось",
-    61: "слабый дождь", 63: "дождь", 65: "сильный дождь", 66: "ледяной дождь", 67: "сильный ледяной дождь",
-    71: "слабый снег", 73: "снег", 75: "сильный снег", 77: "снежная крупа",
-    80: "ливень", 81: "сильный ливень", 82: "очень сильный ливень",
-    85: "снегопад", 86: "сильный снегопад", 95: "гроза", 96: "гроза с градом", 99: "сильная гроза с градом",
+    0: "ясно",
+    1: "преимущественно ясно",
+    2: "переменная облачность",
+    3: "пасмурно",
+    45: "туман",
+    48: "изморозь",
+    51: "слабая морось",
+    53: "морось",
+    55: "сильная морось",
+    61: "слабый дождь",
+    63: "дождь",
+    65: "сильный дождь",
+    66: "ледяной дождь",
+    67: "сильный ледяной дождь",
+    71: "слабый снег",
+    73: "снег",
+    75: "сильный снег",
+    77: "снежная крупа",
+    80: "ливень",
+    81: "сильный ливень",
+    82: "очень сильный ливень",
+    85: "снегопад",
+    86: "сильный снегопад",
+    95: "гроза",
+    96: "гроза с градом",
+    99: "сильная гроза с градом",
 }
 
 
@@ -412,7 +484,16 @@ async def gather_sources(plan: dict, question: str, max_pages: int = 3) -> WebRe
                 continue
             label, score = credibility(url)
             rep.sources.append(
-                Source(len(rep.sources) + 1, url, title[:150], cleaned, domain_of(url), label, score, dropped)
+                Source(
+                    len(rep.sources) + 1,
+                    url,
+                    title[:150],
+                    cleaned,
+                    domain_of(url),
+                    label,
+                    score,
+                    dropped,
+                )
             )
     return rep
 

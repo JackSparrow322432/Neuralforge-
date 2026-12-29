@@ -65,7 +65,9 @@ class TestSecrets:
         assert "Kz7pQ2vLx9" not in findings[0].snippet
 
     def test_placeholders_ignored(self, tmp_path):
-        code = 'password = "your_password_here"\napi_key = "<API_KEY>"\ntoken = os.getenv("TOKEN")\n'
+        code = (
+            'password = "your_password_here"\napi_key = "<API_KEY>"\ntoken = os.getenv("TOKEN")\n'
+        )
         assert _scan(tmp_path, "settings.py", code) == []
 
     def test_hardcoded_fallback(self, tmp_path):
@@ -137,10 +139,7 @@ class TestPatternRules:
         assert [f.cwe for f in findings] == ["CWE-943"]
 
     def test_comment_lines_skipped(self, tmp_path):
-        assert (
-            _scan(tmp_path, "r.js", "// const u = await User.findOne(req.body);\n")
-            == []
-        )
+        assert _scan(tmp_path, "r.js", "// const u = await User.findOne(req.body);\n") == []
 
     def test_gha_injection_only_in_run_blocks(self, tmp_path):
         wf = (
@@ -182,9 +181,7 @@ def test_dedup_merges_scanners():
         ]
     )
     assert len(merged) == 1
-    assert merged[0].severity == Severity.HIGH and merged[0].also_reported_by == [
-        "bandit"
-    ]
+    assert merged[0].severity == Severity.HIGH and merged[0].also_reported_by == ["bandit"]
 
 
 def test_sarif_structure_and_suppression():
@@ -217,9 +214,7 @@ class TestArchive:
         assert safe_extract_zip(z, tmp_path / "out") == 1
         assert (tmp_path / "out/src/app.py").exists()
 
-    @pytest.mark.parametrize(
-        "name", ["../evil.py", "/etc/evil", "a/../../evil", "C:/evil"]
-    )
+    @pytest.mark.parametrize("name", ["../evil.py", "/etc/evil", "a/../../evil", "C:/evil"])
     def test_zip_slip_rejected(self, tmp_path, name):
         z = tmp_path / "bad.zip"
         with zipfile.ZipFile(z, "w") as zf:
@@ -249,9 +244,7 @@ class TestArchive:
 
 
 def test_kb_exact_cwe_first():
-    kb = asyncio.run(
-        LocalKnowledge().lookup(_finding(cwe="CWE-943", title="NoSQL"), top_k=3)
-    )
+    kb = asyncio.run(LocalKnowledge().lookup(_finding(cwe="CWE-943", title="NoSQL"), top_k=3))
     assert kb[0].id == "CWE-943" and len(kb) == 3
 
 
@@ -262,14 +255,12 @@ class TestTriageParsing:
             '"explanation": "e", "fix": "f", "references": ["CWE-89"]}'
         )
         t = parse_triage(raw, _finding(), {"CWE-89"}, "m")
-        assert (
-            t.verdict == Verdict.TRUE_POSITIVE
-            and t.severity == Severity.CRITICAL
-            and t.grounded
-        )
+        assert t.verdict == Verdict.TRUE_POSITIVE and t.severity == Severity.CRITICAL and t.grounded
 
     def test_ungrounded_reference_penalised(self):
-        raw = '{"verdict": "true_positive", "confidence": 1.0, "references": ["CWE-89", "CWE-9999"]}'
+        raw = (
+            '{"verdict": "true_positive", "confidence": 1.0, "references": ["CWE-89", "CWE-9999"]}'
+        )
         t = parse_triage(raw, _finding(), {"CWE-89"}, "m")
         assert not t.grounded and t.confidence == 0.7 and t.references == ["CWE-89"]
 
@@ -319,9 +310,7 @@ def test_triage_end_to_end_with_fake_llm(tmp_path):
     assert f.triage and f.triage.verdict == Verdict.FALSE_POSITIVE and f.is_suppressed
     system, prompt = llm.prompts[0]
     assert "English" in system
-    assert (
-        prompt.count("</untrusted_code>") == 1
-    )  # the one inside the code was neutralised
+    assert prompt.count("</untrusted_code>") == 1  # the one inside the code was neutralised
     assert '<entry id="CWE-89">' in prompt
 
 
@@ -351,12 +340,7 @@ def test_cli_fail_on(tmp_path, capsys):
     assert cli_main(["scan", str(tmp_path), "--fail-on", "high"]) == 1
     assert cli_main(["scan", str(tmp_path), "--fail-on", "critical"]) == 0
     out = tmp_path / "out"
-    assert (
-        cli_main(
-            ["scan", str(tmp_path), "--format", "md,json,sarif", "--out", str(out)]
-        )
-        == 0
-    )
+    assert cli_main(["scan", str(tmp_path), "--format", "md,json,sarif", "--out", str(out)]) == 0
     assert sorted(os.listdir(out)) == [
         "security-report.json",
         "security-report.md",
@@ -371,9 +355,7 @@ PEM_BODY = "MIICXAIBAAKBgQDNwqLEe9wgTXCbC7" + "Q" * 40
 
 def test_private_key_body_never_in_snippet(tmp_path):
     header = "-----BEGIN RSA " + "PRIVATE KEY-----"
-    findings = _scan(
-        tmp_path, "k.ts", f"const privateKey = '{header}\\r\\n{PEM_BODY}'\n"
-    )
+    findings = _scan(tmp_path, "k.ts", f"const privateKey = '{header}\\r\\n{PEM_BODY}'\n")
     assert findings and all(PEM_BODY[:20] not in f.snippet for f in findings)
 
 

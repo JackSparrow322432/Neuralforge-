@@ -60,8 +60,12 @@ def test_redirect_to_internal_address_blocked():
 def test_binary_and_oversized_rejected():
     def handler(request):
         if request.url.path == "/bin":
-            return httpx.Response(200, content=b"MZ...", headers={"content-type": "application/octet-stream"})
-        return httpx.Response(200, content=b"a" * (wa.MAX_BYTES + 10), headers={"content-type": "text/plain"})
+            return httpx.Response(
+                200, content=b"MZ...", headers={"content-type": "application/octet-stream"}
+            )
+        return httpx.Response(
+            200, content=b"a" * (wa.MAX_BYTES + 10), headers={"content-type": "text/plain"}
+        )
 
     async def run(path):
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
@@ -115,7 +119,15 @@ def test_answer_events_runs_all_five_stages(monkeypatch):
     async def fake_gather(plan, question):
         rep = wa.WebReport(query="Алматы")
         rep.sources.append(
-            wa.Source(1, "https://api.open-meteo.com/v1/forecast", "Open-Meteo", "Сейчас -3 °C", "api.open-meteo.com", "официальный", 3)
+            wa.Source(
+                1,
+                "https://api.open-meteo.com/v1/forecast",
+                "Open-Meteo",
+                "Сейчас -3 °C",
+                "api.open-meteo.com",
+                "официальный",
+                3,
+            )
         )
         return rep
 
@@ -128,7 +140,12 @@ def test_answer_events_runs_all_five_stages(monkeypatch):
     monkeypatch.setattr(chat, "stream_reply", fake_stream)
 
     async def collect():
-        return [e async for e in chat.answer_events([{"role": "user", "content": "погода?"}], [], None, None, True)]
+        return [
+            e
+            async for e in chat.answer_events(
+                [{"role": "user", "content": "погода?"}], [], None, None, True
+            )
+        ]
 
     events = asyncio.run(collect())
     stages = {e["n"]: e["status"] for e in events if e["type"] == "stage"}

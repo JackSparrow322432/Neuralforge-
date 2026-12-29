@@ -97,7 +97,9 @@ def check_api_key(request: Request, api_key: str) -> JSONResponse | None:
     auth = request.headers.get("authorization", "")
     given = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
     if not given or not secrets.compare_digest(given, api_key):
-        return _error(401, "Invalid or missing API key (Authorization: Bearer nf-...)", "invalid_api_key")
+        return _error(
+            401, "Invalid or missing API key (Authorization: Bearer nf-...)", "invalid_api_key"
+        )
     return None
 
 
@@ -105,7 +107,10 @@ def register(app: FastAPI, api_key: str, get_kb) -> None:
     @app.get("/v1/models")
     def models():
         now = int(time.time())
-        data = [{"id": m, "object": "model", "created": now, "owned_by": "neuralforge"} for m in PUBLIC_MODELS]
+        data = [
+            {"id": m, "object": "model", "created": now, "owned_by": "neuralforge"}
+            for m in PUBLIC_MODELS
+        ]
         data += [
             {"id": m + "-web", "object": "model", "created": now, "owned_by": "neuralforge"}
             for m in PUBLIC_MODELS
@@ -147,7 +152,13 @@ def register(app: FastAPI, api_key: str, get_kb) -> None:
 
         entries = knowledge_for(history[-1]["content"], get_kb()) if persona == "security" else []
         events = answer_events(
-            history, entries, None, cfg["llm"], web, think=think, persona=persona,
+            history,
+            entries,
+            None,
+            cfg["llm"],
+            web,
+            think=think,
+            persona=persona,
             extra_system="\n\n".join(system_parts),
         )
         cid = "chatcmpl-" + uuid.uuid4().hex[:24]

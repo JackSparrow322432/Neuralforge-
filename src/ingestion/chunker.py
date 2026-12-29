@@ -154,9 +154,7 @@ class SemanticChunker(BaseChunker):
         sentences = re.split(pattern, text)
         return [s.strip() for s in sentences if s.strip()]
 
-    def _group_by_similarity(
-        self, sentences: list[str], embeddings: np.ndarray
-    ) -> list[str]:
+    def _group_by_similarity(self, sentences: list[str], embeddings: np.ndarray) -> list[str]:
         groups = []
         current_group = [sentences[0]]
 
@@ -250,9 +248,7 @@ class SlidingWindowChunker(BaseChunker):
         return chunks
 
 
-def get_chunker(
-    strategy: str, chunk_size: int = 512, chunk_overlap: int = 50
-) -> BaseChunker:
+def get_chunker(strategy: str, chunk_size: int = 512, chunk_overlap: int = 50) -> BaseChunker:
     """Factory function to get chunker by strategy name."""
     chunkers = {
         "recursive": lambda: RecursiveChunker(chunk_size, chunk_overlap),
@@ -262,8 +258,6 @@ def get_chunker(
     }
 
     if strategy not in chunkers:
-        raise ValueError(
-            f"Unknown strategy '{strategy}'. Choose from: {list(chunkers.keys())}"
-        )
+        raise ValueError(f"Unknown strategy '{strategy}'. Choose from: {list(chunkers.keys())}")
 
     return chunkers[strategy]()

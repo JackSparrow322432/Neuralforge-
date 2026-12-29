@@ -128,9 +128,7 @@ def scan_context(result: ScanResult) -> str:
         f"files scanned: {result.files_scanned}; open findings: {len(findings)}",
     ]
     for i, f in enumerate(findings[:MAX_SCAN_FINDINGS], 1):
-        lines.append(
-            f"{i}. [{f.effective_severity.value}] {f.cwe} {f.title} — {f.file}:{f.line}"
-        )
+        lines.append(f"{i}. [{f.effective_severity.value}] {f.cwe} {f.title} — {f.file}:{f.line}")
         if f.snippet:
             lines.append("   code: " + redact_all(f.snippet).strip()[:300].replace("\n", " ⏎ "))
         if f.triage and f.triage.verdict.value != "needs_review":
@@ -161,9 +159,7 @@ def build_messages(
     context = []
     if kb_entries:
         context.append(
-            "<knowledge>\n"
-            + "\n\n".join(e.text[:2500] for e in kb_entries)
-            + "\n</knowledge>"
+            "<knowledge>\n" + "\n\n".join(e.text[:2500] for e in kb_entries) + "\n</knowledge>"
         )
     if scan is not None:
         context.append("<scan_results>\n" + scan_context(scan) + "\n</scan_results>")
@@ -200,7 +196,7 @@ class ThinkSplitter:
             if i >= 0:
                 if i:
                     out.append(("thinking" if self.inside else "text", self.buf[:i]))
-                self.buf = self.buf[i + len(tag):]
+                self.buf = self.buf[i + len(tag) :]
                 self.inside = not self.inside
                 continue
             # keep a possible partial tag at the end for the next chunk
@@ -208,7 +204,7 @@ class ThinkSplitter:
             emit = self.buf[: len(self.buf) - keep]
             if emit:
                 out.append(("thinking" if self.inside else "text", emit))
-            self.buf = self.buf[len(self.buf) - keep:] if keep else ""
+            self.buf = self.buf[len(self.buf) - keep :] if keep else ""
             break
         return out
 
@@ -240,25 +236,25 @@ async def stream_reply(
             "temperature": 0.2,
             "stream": True,
         }
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            async with client.stream(
-                "POST", f"{base}/chat/completions", json=body, headers=headers
-            ) as r:
-                r.raise_for_status()
-                async for line in r.aiter_lines():
-                    if not line.startswith("data:"):
-                        continue
-                    data = line[5:].strip()
-                    if data == "[DONE]":
-                        break
-                    try:
-                        delta = json.loads(data)["choices"][0]["delta"]
-                    except (ValueError, KeyError, IndexError):
-                        continue
-                    if delta.get("reasoning_content"):
-                        yield ("thinking", delta["reasoning_content"])
-                    for kind, piece in splitter.feed(delta.get("content") or ""):
-                        yield _emit(kind, piece)
+        async with (
+            httpx.AsyncClient(timeout=timeout) as client,
+            client.stream("POST", f"{base}/chat/completions", json=body, headers=headers) as r,
+        ):
+            r.raise_for_status()
+            async for line in r.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    delta = json.loads(data)["choices"][0]["delta"]
+                except (ValueError, KeyError, IndexError):
+                    continue
+                if delta.get("reasoning_content"):
+                    yield ("thinking", delta["reasoning_content"])
+                for kind, piece in splitter.feed(delta.get("content") or ""):
+                    yield _emit(kind, piece)
         for kind, piece in splitter.flush():
             yield _emit(kind, piece)
         return
@@ -283,7 +279,10 @@ async def stream_reply(
                     detail = (await r.aread()).decode("utf-8", "replace")[:300]
                     if attempt == 0 and body["think"] and "think" in detail.lower():
                         body["think"] = False  # model without a reasoning mode: answer anyway
-                        yield ("thinking", "(эта модель не поддерживает режим рассуждений — отвечаю сразу)")
+                        yield (
+                            "thinking",
+                            "(эта модель не поддерживает режим рассуждений — отвечаю сразу)",
+                        )
                         continue
                     raise RuntimeError(f"Ollama {r.status_code}: {detail}")
                 async for line in r.aiter_lines():
@@ -326,7 +325,20 @@ def _fallback_plan(question: str) -> dict:
     if any(w in low for w in _WEATHER_WORDS):
         m = re.search(r"\b(?:в|во|in)\s+([A-ZА-ЯЁ][\w-]+)", question)
         return {"tool": "weather", "city": m.group(1) if m else "Алматы"}
-    if any(w in low for w in ("найди", "поищи", "загугли", "в интернете", "новост", "актуальн", "сейчас", "сегодня", "search")):
+    if any(
+        w in low
+        for w in (
+            "найди",
+            "поищи",
+            "загугли",
+            "в интернете",
+            "новост",
+            "актуальн",
+            "сейчас",
+            "сегодня",
+            "search",
+        )
+    ):
         return {"tool": "search", "query": question}
     return {"tool": "none"}
 
@@ -340,7 +352,10 @@ async def plan_web(question: str, model: str | None) -> dict:
         llm.model = model
     try:
         raw = await asyncio.wait_for(llm.complete(PLANNER_PROMPT, question[:2000]), timeout=120)
-        plan = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+        found = re.search(r"\{.*\}", raw, re.S)
+        if not found:
+            raise ValueError("no JSON")
+        plan = json.loads(found.group(0))
         if plan.get("tool") not in {"none", "weather", "search"}:
             raise ValueError
     except Exception:  # noqa: BLE001 — small models fail JSON: use keywords
@@ -385,7 +400,9 @@ async def answer_events(
 
     question = next((m["content"] for m in reversed(history) if m.get("role") == "user"), "")
     messages = build_messages(history, kb_entries, scan, persona, extra_system)
-    messages[0]["content"] += f"\nToday is {datetime.now().strftime('%Y-%m-%d %H:%M')} (local time)."
+    messages[0]["content"] += (
+        f"\nToday is {datetime.now().strftime('%Y-%m-%d %H:%M')} (local time)."
+    )
     rep = None
 
     if web:
@@ -394,11 +411,16 @@ async def answer_events(
         if plan["tool"] == "none":
             yield {"type": "status", "text": "Интернет не нужен для этого вопроса"}
         else:
-            yield {"type": "status", "text": "Ищу в интернете…" if plan["tool"] == "search" else "Запрашиваю погоду…"}
+            yield {
+                "type": "status",
+                "text": "Ищу в интернете…" if plan["tool"] == "search" else "Запрашиваю погоду…",
+            }
             rep = await wa.gather_sources(plan, question)
             # stage 1
             if rep.removed:
-                yield _stage(1, "warn", f"«{rep.query}» — удалено перед отправкой: {', '.join(rep.removed)}")
+                yield _stage(
+                    1, "warn", f"«{rep.query}» — удалено перед отправкой: {', '.join(rep.removed)}"
+                )
             elif rep.query:
                 yield _stage(1, "ok", f"«{rep.query}» — личных данных и секретов нет")
             else:
@@ -410,7 +432,9 @@ async def answer_events(
                 yield _stage(2, "warn", "заблокировано: " + "; ".join(rep.blocked)[:300])
             elif rep.sources:
                 hop = f", перенаправлений проверено: {rep.hops}" if rep.hops else ""
-                yield _stage(2, "ok", f"только публичные HTTPS-адреса, лимиты размера и времени{hop}")
+                yield _stage(
+                    2, "ok", f"только публичные HTTPS-адреса, лимиты размера и времени{hop}"
+                )
             else:
                 yield _stage(2, "fail", "; ".join(rep.errors)[:300] or "ничего не загружено")
             # stage 3
@@ -436,7 +460,13 @@ async def answer_events(
                 yield {
                     "type": "sources",
                     "items": [
-                        {"n": s.n, "url": s.url, "title": s.title, "domain": s.domain, "trust": s.trust}
+                        {
+                            "n": s.n,
+                            "url": s.url,
+                            "title": s.title,
+                            "domain": s.domain,
+                            "trust": s.trust,
+                        }
                         for s in rep.sources
                     ],
                 }
@@ -463,7 +493,14 @@ async def answer_events(
         if not v["has_citations"]:
             problems.append("в ответе нет ссылок на источники")
         if v["bad_citations"]:
-            problems.append("ссылки на несуществующие источники: " + ", ".join(f"[{n}]" for n in v["bad_citations"]))
+            problems.append(
+                "ссылки на несуществующие источники: "
+                + ", ".join(f"[{n}]" for n in v["bad_citations"])
+            )
         if v["unsupported_numbers"]:
             problems.append("числа не найдены в источниках: " + ", ".join(v["unsupported_numbers"]))
-        yield _stage(5, "warn" if problems else "ok", "; ".join(problems) or "все ссылки и числа подтверждены источниками")
+        yield _stage(
+            5,
+            "warn" if problems else "ok",
+            "; ".join(problems) or "все ссылки и числа подтверждены источниками",
+        )

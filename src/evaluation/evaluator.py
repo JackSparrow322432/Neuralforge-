@@ -49,9 +49,9 @@ async def _llm_judge(prompt: str) -> str:
 def _parse_score(text: str, key: str) -> float:
     """Extract a numeric score from LLM output."""
     patterns = [
-        rf'"{key}"\s*:\s*(\d+\.?\d*)',
-        rf"{key}\s*:\s*(\d+\.?\d*)",
-        rf"{key}\s*=\s*(\d+\.?\d*)",
+        rf'"{key}"\s*:\s*(-?\d+\.?\d*)',
+        rf"{key}\s*:\s*(-?\d+\.?\d*)",
+        rf"{key}\s*=\s*(-?\d+\.?\d*)",
     ]
     for pattern in patterns:
         match = re.search(pattern, text, re.IGNORECASE)

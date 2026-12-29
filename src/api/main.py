@@ -28,9 +28,7 @@ app = FastAPI(
 # Explicit origins: "*" together with credentials lets any site call the API
 # as the logged-in user (found by our own Security AI, CWE-942).
 CORS_ORIGINS = [
-    o.strip()
-    for o in os.getenv("NF_CORS_ORIGINS", "http://localhost:3000").split(",")
-    if o.strip()
+    o.strip() for o in os.getenv("NF_CORS_ORIGINS", "http://localhost:3000").split(",") if o.strip()
 ]
 
 app.add_middleware(

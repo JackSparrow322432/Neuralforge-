@@ -1,0 +1,27 @@
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+# intentionally vulnerable benchmark code must stay as it is
+extend-exclude = ["tests/fixtures"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "BLE", "RUF100"]
+ignore = [
+    "E501",    # long lines are handled by the formatter
+    "UP042",   # str+Enum kept on purpose: StrEnum changes str() output in reports
+    "SIM105",  # explicit try/except/pass reads clearer for best-effort calls
+    "SIM108",
+]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI dependency injection: Depends(...), File(...) in defaults are intended.
+extend-immutable-calls = [
+    "fastapi.Depends", "fastapi.File", "fastapi.Form", "fastapi.Query",
+    "fastapi.Header", "fastapi.Body", "fastapi.params.Depends",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B011"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

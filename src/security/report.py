@@ -43,11 +43,7 @@ VERDICT_LABEL = {
 
 def cwe_url(cwe: str) -> str:
     num = cwe.split("-")[-1]
-    return (
-        f"https://cwe.mitre.org/data/definitions/{num}.html"
-        if num.isdigit()
-        else TOOL_URI
-    )
+    return f"https://cwe.mitre.org/data/definitions/{num}.html" if num.isdigit() else TOOL_URI
 
 
 def summary(findings: list[Finding]) -> dict:
@@ -60,7 +56,7 @@ def summary(findings: list[Finding]) -> dict:
         "suppressed_false_positives": len(findings) - len(active),
         "by_severity": {s.value: by_sev.get(s.value, 0) for s in Severity},
         "triaged": len(triaged),
-        "ungrounded_triage": sum(1 for f in triaged if not f.triage.grounded),
+        "ungrounded_triage": sum(1 for f in triaged if f.triage and not f.triage.grounded),
     }
 
 
@@ -93,10 +89,7 @@ def to_markdown(result: ScanResult, show_suppressed: bool = False) -> str:
         "| Severity | Open findings |",
         "|---|---|",
     ]
-    out += [
-        f"| {ICON[sev]} {sev.value} | {s['by_severity'][sev.value]} |"
-        for sev in Severity
-    ]
+    out += [f"| {ICON[sev]} {sev.value} | {s['by_severity'][sev.value]} |" for sev in Severity]
     if s["triaged"]:
         out += [
             "",
@@ -143,9 +136,7 @@ def to_markdown(result: ScanResult, show_suppressed: bool = False) -> str:
         ]
         if f.triage:
             t = f.triage
-            grounded = (
-                "" if t.grounded else " ⚠️ cited sources outside the knowledge base"
-            )
+            grounded = "" if t.grounded else " ⚠️ cited sources outside the knowledge base"
             out += [
                 "",
                 f"**Triage:** {VERDICT_LABEL[t.verdict]} (confidence {t.confidence:.0%}, "
@@ -158,8 +149,7 @@ def to_markdown(result: ScanResult, show_suppressed: bool = False) -> str:
             if t.references:
                 out += [
                     "",
-                    "References: "
-                    + ", ".join(f"[{r}]({cwe_url(r)})" for r in t.references),
+                    "References: " + ", ".join(f"[{r}]({cwe_url(r)})" for r in t.references),
                 ]
     return "\n".join(out) + "\n"
 
@@ -217,7 +207,10 @@ def to_sarif(result: ScanResult) -> str:
         }
         if f.is_suppressed:
             item["suppressions"] = [
-                {"kind": "external", "justification": f.triage.explanation[:500]}
+                {
+                    "kind": "external",
+                    "justification": f.triage.explanation[:500] if f.triage else "",
+                }
             ]
         results.append(item)
 

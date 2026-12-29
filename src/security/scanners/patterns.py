@@ -152,9 +152,7 @@ JS_RULES = [
     LineRule(
         "js.xss.inner-html",
         "Unescaped HTML assignment",
-        _r(
-            r"\.(?:innerHTML|outerHTML)\s*[+]?=(?!=)\s*(?=\S)(?![\"'][^\"'$]*[\"']\s*;?\s*$)"
-        ),
+        _r(r"\.(?:innerHTML|outerHTML)\s*[+]?=(?!=)\s*(?=\S)(?![\"'][^\"'$]*[\"']\s*;?\s*$)"),
         Severity.MEDIUM,
         "CWE-79",
         A03,
@@ -232,9 +230,7 @@ JS_RULES = [
     LineRule(
         "js.tls.reject-unauthorized",
         "TLS certificate verification disabled",
-        _r(
-            r"rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED[\"']?\]?\s*=\s*[\"']?0"
-        ),
+        _r(r"rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED[\"']?\]?\s*=\s*[\"']?0"),
         Severity.HIGH,
         "CWE-295",
         A02,
@@ -342,9 +338,7 @@ CONFIG_RULES = [
     LineRule(
         "compose.db-port-public",
         "Database port published on all interfaces",
-        _r(
-            r"^\s*-\s*[\"']?(?:0\.0\.0\.0:)?(5432|3306|27017|6379|9200)\s*:\s*\d+[\"']?\s*$"
-        ),
+        _r(r"^\s*-\s*[\"']?(?:0\.0\.0\.0:)?(5432|3306|27017|6379|9200)\s*:\s*\d+[\"']?\s*$"),
         Severity.LOW,
         "CWE-668",
         A05,
@@ -367,9 +361,7 @@ def _apply(sf: SourceFile, rules: list[LineRule], scanner: str) -> list[Finding]
         if len(line) > 2000 or _is_comment(line, sf.language) or is_suppressed(line):
             continue
         for rule in rules:
-            if rule.pattern.search(line) and not (
-                rule.unless and rule.unless.search(line)
-            ):
+            if rule.pattern.search(line) and not (rule.unless and rule.unless.search(line)):
                 severity = rule.severity
                 if sf.is_example_or_test and severity.rank > Severity.LOW.rank:
                     severity = Severity.LOW
@@ -452,7 +444,5 @@ def scan_config(sf: SourceFile) -> list[Finding]:
     # Interpolating ${{ github.event.* }} is only dangerous inside a script, not in env: or with:.
     script_lines = _script_lines(sf.lines)
     injection = [r for r in CONFIG_RULES if r.rule_id == "gha.script-injection"]
-    findings += [
-        f for f in _apply(sf, injection, "builtin-config") if f.line in script_lines
-    ]
+    findings += [f for f in _apply(sf, injection, "builtin-config") if f.line in script_lines]
     return findings

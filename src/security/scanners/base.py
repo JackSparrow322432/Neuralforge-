@@ -125,11 +125,7 @@ def is_locale_file(rel: str) -> bool:
 def detect_language(path: Path) -> str | None:
     name = path.name.lower()
     suffix = path.suffix.lower()
-    if (
-        name == "dockerfile"
-        or name.startswith("dockerfile.")
-        or suffix == ".dockerfile"
-    ):
+    if name == "dockerfile" or name.startswith("dockerfile.") or suffix == ".dockerfile":
         return "dockerfile"
     if name == ".env" or name.startswith(".env.") or suffix == ".env":
         return "env"
@@ -158,9 +154,7 @@ def load_ignore_patterns(root: Path) -> list[str]:
 
 
 def is_excluded(rel: str, patterns: list[str]) -> bool:
-    return any(
-        fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(rel, p + "/*") for p in patterns
-    )
+    return any(fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(rel, p + "/*") for p in patterns)
 
 
 def iter_source_files(

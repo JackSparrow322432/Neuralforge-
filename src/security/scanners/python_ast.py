@@ -109,9 +109,7 @@ def _is_dynamic_string(node: ast.AST) -> bool:
         and isinstance(node.func, ast.Attribute)
         and node.func.attr == "format"
     ):
-        return isinstance(node.func.value, ast.Constant) and bool(
-            node.args or node.keywords
-        )
+        return isinstance(node.func.value, ast.Constant) and bool(node.args or node.keywords)
     return False
 
 
@@ -203,11 +201,7 @@ def _rule_deserialization(call: ast.Call, name: str) -> _Hit | None:
 
 def _rule_command_injection(call: ast.Call, name: str) -> _Hit | None:
     arg = _first_arg(call)
-    if (
-        name.startswith("subprocess.")
-        and _is_true(_kw(call, "shell"))
-        and not _is_constant(arg)
-    ):
+    if name.startswith("subprocess.") and _is_true(_kw(call, "shell")) and not _is_constant(arg):
         return _Hit(
             call,
             "python.command-injection.shell-true",
@@ -256,9 +250,7 @@ def _rule_sql_injection(call: ast.Call, name: str) -> _Hit | None:
 
 def _rule_tls(call: ast.Call, name: str) -> _Hit | None:
     root = name.split(".")[0]
-    if root in {"requests", "httpx", "aiohttp", "urllib3"} and _is_false(
-        _kw(call, "verify")
-    ):
+    if root in {"requests", "httpx", "aiohttp", "urllib3"} and _is_false(_kw(call, "verify")):
         return _Hit(
             call,
             "python.tls.verify-disabled",
@@ -282,9 +274,7 @@ def _rule_tls(call: ast.Call, name: str) -> _Hit | None:
 
 
 def _rule_weak_hash(call: ast.Call, name: str) -> _Hit | None:
-    if name in {"hashlib.md5", "hashlib.sha1"} and not _is_false(
-        _kw(call, "usedforsecurity")
-    ):
+    if name in {"hashlib.md5", "hashlib.sha1"} and not _is_false(_kw(call, "usedforsecurity")):
         return _Hit(
             call,
             "python.crypto.weak-hash",
@@ -296,10 +286,11 @@ def _rule_weak_hash(call: ast.Call, name: str) -> _Hit | None:
             "If it is only a checksum, pass usedforsecurity=False.",
             confidence="low",
         )
+    first = _first_arg(call)
     if (
         name == "hashlib.new"
-        and isinstance(_first_arg(call), ast.Constant)
-        and str(call.args[0].value).lower() in {"md5", "sha1"}
+        and isinstance(first, ast.Constant)
+        and str(first.value).lower() in {"md5", "sha1"}
     ):
         return _Hit(
             call,
@@ -319,12 +310,8 @@ def _rule_jwt(call: ast.Call, name: str) -> _Hit | None:
         return None
     options = _kw(call, "options")
     if isinstance(options, ast.Dict):
-        for k, v in zip(options.keys, options.values):
-            if (
-                isinstance(k, ast.Constant)
-                and k.value == "verify_signature"
-                and _is_false(v)
-            ):
+        for k, v in zip(options.keys, options.values, strict=True):
+            if isinstance(k, ast.Constant) and k.value == "verify_signature" and _is_false(v):
                 return _Hit(
                     call,
                     "python.jwt.signature-not-verified",
@@ -336,8 +323,7 @@ def _rule_jwt(call: ast.Call, name: str) -> _Hit | None:
                 )
     algs = _kw(call, "algorithms")
     if isinstance(algs, (ast.List, ast.Tuple)) and any(
-        isinstance(e, ast.Constant) and str(e.value).lower() == "none"
-        for e in algs.elts
+        isinstance(e, ast.Constant) and str(e.value).lower() == "none" for e in algs.elts
     ):
         return _Hit(
             call,
@@ -422,9 +408,7 @@ def _assignment_hits(tree: ast.AST, aliases: dict[str, str]) -> list[_Hit]:
         if not isinstance(node, ast.Assign):
             continue
         targets = [t.id.lower() for t in node.targets if isinstance(t, ast.Name)]
-        targets += [
-            t.attr.lower() for t in node.targets if isinstance(t, ast.Attribute)
-        ]
+        targets += [t.attr.lower() for t in node.targets if isinstance(t, ast.Attribute)]
         # DEBUG = True at module level (Django settings and friends)
         if "debug" in targets and _is_true(node.value):
             hits.append(
@@ -442,9 +426,7 @@ def _assignment_hits(tree: ast.AST, aliases: dict[str, str]) -> list[_Hit]:
         # token = random.choice(...) — predictable secrets
         if any(any(s in t for s in SECRETISH_NAMES) for t in targets):
             for sub in ast.walk(node.value):
-                if isinstance(sub, ast.Call) and _dotted(sub.func, aliases).startswith(
-                    "random."
-                ):
+                if isinstance(sub, ast.Call) and _dotted(sub.func, aliases).startswith("random."):
                     hits.append(
                         _Hit(
                             node,

@@ -44,9 +44,7 @@ def parse_kb(markdown: str) -> list[KBEntry]:
     for block in re.split(r"\n(?=## )", markdown):
         m = re.match(r"## (CWE-\d+):\s*(.+)", block)
         if m:
-            entries.append(
-                KBEntry(id=m.group(1), title=m.group(2).strip(), text=block.strip())
-            )
+            entries.append(KBEntry(id=m.group(1), title=m.group(2).strip(), text=block.strip()))
     return entries
 
 
@@ -77,10 +75,8 @@ class LocalKnowledge:
         else:
             qs = set(q)
             scores = [len(qs & s) / (len(qs) or 1) for s in self._sets]
-        ranked = sorted(zip(self.entries, scores), key=lambda x: -x[1])
-        return [
-            KBEntry(e.id, e.title, e.text, float(s)) for e, s in ranked[:top_k] if s > 0
-        ]
+        ranked = sorted(zip(self.entries, scores, strict=True), key=lambda x: -x[1])
+        return [KBEntry(e.id, e.title, e.text, float(s)) for e, s in ranked[:top_k] if s > 0]
 
     async def lookup(self, finding: Finding, top_k: int = 3) -> list[KBEntry]:
         results: list[KBEntry] = []
@@ -106,12 +102,8 @@ class NeuralForgeKnowledge:
         from src.retrieval.sparse import sparse_search
 
         query = finding_query(finding)
-        dense = await dense_search(
-            query, self.session, top_k=top_k * 4, collection=KB_COLLECTION
-        )
-        sparse = await sparse_search(
-            query, self.session, top_k=top_k * 4, collection=KB_COLLECTION
-        )
+        dense = await dense_search(query, self.session, top_k=top_k * 4, collection=KB_COLLECTION)
+        sparse = await sparse_search(query, self.session, top_k=top_k * 4, collection=KB_COLLECTION)
         fused = reciprocal_rank_fusion([dense, sparse], top_k=top_k * 2)
         if self.rerank_results:
             from src.retrieval.reranker import rerank

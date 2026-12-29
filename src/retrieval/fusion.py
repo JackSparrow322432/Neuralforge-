@@ -36,14 +36,11 @@ def reciprocal_rank_fusion(
         for rank, result in enumerate(results):
             rrf_scores[result.chunk_id] += 1.0 / (k + rank + 1)
             # Keep the result with the highest original score
-            if (
-                result.chunk_id not in chunk_map
-                or result.score > chunk_map[result.chunk_id].score
-            ):
+            if result.chunk_id not in chunk_map or result.score > chunk_map[result.chunk_id].score:
                 chunk_map[result.chunk_id] = result
 
     # Sort by RRF score
-    sorted_ids = sorted(rrf_scores, key=rrf_scores.get, reverse=True)[:top_k]
+    sorted_ids = sorted(rrf_scores, key=lambda cid: rrf_scores[cid], reverse=True)[:top_k]
 
     return [
         RetrievalResult(

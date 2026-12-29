@@ -13,12 +13,12 @@ class DocumentLoader:
     @staticmethod
     async def load_pdf(file_bytes: bytes, filename: str) -> dict:
         reader = PdfReader(io.BytesIO(file_bytes))
-        pages = []
+        pages: list[dict[str, str | int]] = []
         for i, page in enumerate(reader.pages):
             text = page.extract_text() or ""
             pages.append({"page": i + 1, "text": text.strip()})
 
-        full_text = "\n\n".join(p["text"] for p in pages if p["text"])
+        full_text = "\n\n".join(str(p["text"]) for p in pages if p["text"])
         content_hash = hashlib.sha256(file_bytes).hexdigest()
 
         return {

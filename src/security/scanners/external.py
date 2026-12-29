@@ -40,9 +40,7 @@ def available(tool: str) -> bool:
 def _rel(path: str, root: Path) -> str:
     p = Path(path)
     try:
-        return (
-            p if not p.is_absolute() else p.resolve().relative_to(root.resolve())
-        ).as_posix()
+        return (p if not p.is_absolute() else p.resolve().relative_to(root.resolve())).as_posix()
     except ValueError:
         return p.as_posix()
 
@@ -57,16 +55,14 @@ def _first_cwe(values) -> str:
     return "CWE-unknown"
 
 
-def run_semgrep(
-    root: Path, config: str | None = None, timeout: int = 600
-) -> list[Finding]:
+def run_semgrep(root: Path, config: str | None = None, timeout: int = 600) -> list[Finding]:
     """Run Semgrep with ``config`` (registry pack like ``p/owasp-top-ten`` or a local rules dir).
 
     Registry packs need network access; metrics are always turned off.
     """
     if not available("semgrep"):
         raise ExternalScannerError("semgrep is not installed (pip install semgrep)")
-    config = config or os.getenv("NF_SEMGREP_CONFIG", "p/default")
+    config = config or os.getenv("NF_SEMGREP_CONFIG") or "p/default"
     cmd = [
         "semgrep",
         "scan",
@@ -93,12 +89,8 @@ def run_semgrep(
         findings.append(
             Finding(
                 rule_id=f"semgrep.{r.get('check_id', 'unknown')}",
-                title=(extra.get("message", "") or r.get("check_id", "")).split(".")[0][
-                    :120
-                ],
-                severity=SEMGREP_SEVERITY.get(
-                    extra.get("severity", ""), Severity.MEDIUM
-                ),
+                title=(extra.get("message", "") or r.get("check_id", "")).split(".")[0][:120],
+                severity=SEMGREP_SEVERITY.get(extra.get("severity", ""), Severity.MEDIUM),
                 cwe=_first_cwe(meta.get("cwe")),
                 file=_rel(r.get("path", ""), root),
                 line=int(r.get("start", {}).get("line", 1)),
@@ -144,9 +136,7 @@ def _bandit_line(code: str, line_number: int) -> str:
     return ""
 
 
-def run_bandit(
-    root: Path, timeout: int = 600, skips: str = BANDIT_DEFAULT_SKIPS
-) -> list[Finding]:
+def run_bandit(root: Path, timeout: int = 600, skips: str = BANDIT_DEFAULT_SKIPS) -> list[Finding]:
     if not available("bandit"):
         raise ExternalScannerError("bandit is not installed (pip install bandit)")
     excludes = ",".join(str(root / d) for d in sorted(SKIP_DIRS | {"tests", "test"}))
@@ -178,16 +168,12 @@ def run_bandit(
             Finding(
                 rule_id=f"bandit.{r.get('test_id', '')}.{r.get('test_name', '')}",
                 title=r.get("test_name", "").replace("_", " "),
-                severity=BANDIT_SEVERITY.get(
-                    r.get("issue_severity", ""), Severity.MEDIUM
-                ),
+                severity=BANDIT_SEVERITY.get(r.get("issue_severity", ""), Severity.MEDIUM),
                 cwe=cwe_id,
                 file=_rel(r.get("filename", ""), root),
                 line=int(r.get("line_number", 1)),
                 message=r.get("issue_text", ""),
-                snippet=clip(
-                    _bandit_line(r.get("code", ""), int(r.get("line_number", 1)))
-                ),
+                snippet=clip(_bandit_line(r.get("code", ""), int(r.get("line_number", 1)))),
                 scanner="bandit",
                 confidence=str(r.get("issue_confidence", "medium")).lower(),
             )

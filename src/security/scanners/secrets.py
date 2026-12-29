@@ -36,17 +36,13 @@ PROVIDER_RULES = [
     SecretRule(
         "secret.private-key",
         "Private key in source",
-        re.compile(
-            r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----"
-        ),
+        re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----"),
         Severity.CRITICAL,
     ),
     SecretRule(
         "secret.github-token",
         "GitHub token",
-        re.compile(
-            r"\b(gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{60,255})\b"
-        ),
+        re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{60,255})\b"),
         Severity.CRITICAL,
         1,
     ),
@@ -102,9 +98,7 @@ PROVIDER_RULES = [
     SecretRule(
         "secret.jwt",
         "JSON Web Token",
-        re.compile(
-            r"\b(eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})"
-        ),
+        re.compile(r"\b(eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})"),
         Severity.MEDIUM,
         1,
     ),
@@ -240,9 +234,7 @@ def _finding(
 ) -> Finding:
     if sf.is_example_or_test and severity.rank > Severity.LOW.rank:
         severity = Severity.LOW
-        message += (
-            " (in an example/test file — lowered severity, still check it is not real)"
-        )
+        message += " (in an example/test file — lowered severity, still check it is not real)"
     if rule_id == "secret.private-key":
         # Key material may follow the header on the same line ("...KEY-----\nMIIC...").
         snippet = clip(line[: line.find("-----BEGIN")] + "[REDACTED PRIVATE KEY]")

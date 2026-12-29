@@ -35,12 +35,8 @@ def _parser() -> argparse.ArgumentParser:
     s = sub.add_parser("scan", help="scan a directory or file")
     s.add_argument("path")
     s.add_argument("--triage", action="store_true", help="review findings with an LLM")
-    s.add_argument(
-        "--lang", default="ru", help="language of triage explanations (ru, en, kk)"
-    )
-    s.add_argument(
-        "--max-triage", type=int, default=50, help="max findings sent to the LLM"
-    )
+    s.add_argument("--lang", default="ru", help="language of triage explanations (ru, en, kk)")
+    s.add_argument("--max-triage", type=int, default=50, help="max findings sent to the LLM")
     s.add_argument(
         "--semgrep",
         nargs="?",
@@ -49,9 +45,7 @@ def _parser() -> argparse.ArgumentParser:
         metavar="CONFIG",
         help="also run Semgrep (optionally with a config / registry pack)",
     )
-    s.add_argument(
-        "--bandit", action="store_true", help="also run Bandit on Python code"
-    )
+    s.add_argument("--bandit", action="store_true", help="also run Bandit on Python code")
     s.add_argument("--min-severity", default="low", choices=[x.value for x in Severity])
     s.add_argument("--format", default="md", help="comma-separated: md,json,sarif")
     s.add_argument(
@@ -69,10 +63,14 @@ def _parser() -> argparse.ArgumentParser:
     w = sub.add_parser("serve", help="local web app (http://127.0.0.1:8765)")
     w.add_argument("--port", type=int, default=8765)
     w.add_argument("--no-browser", action="store_true", help="do not open the browser")
-    w.add_argument("--model", default=None, help="Ollama model for chat and API, e.g. deepseek-r1:14b")
+    w.add_argument(
+        "--model", default=None, help="Ollama model for chat and API, e.g. deepseek-r1:14b"
+    )
 
     k = sub.add_parser("api-key", help="show (or --rotate) the local API key")
-    k.add_argument("--rotate", action="store_true", help="create a new key; old clients stop working")
+    k.add_argument(
+        "--rotate", action="store_true", help="create a new key; old clients stop working"
+    )
 
     sub.add_parser(
         "kb-ingest",
@@ -130,9 +128,7 @@ def cmd_scan(args) -> int:
     if args.fail_on:
         threshold = Severity(args.fail_on).rank
         if any(
-            f.effective_severity.rank >= threshold
-            for f in result.findings
-            if not f.is_suppressed
+            f.effective_severity.rank >= threshold for f in result.findings if not f.is_suppressed
         ):
             return 1
     return 0
@@ -150,7 +146,7 @@ def _utf8_console() -> None:
     """Windows consoles default to cp1251/cp866; reports contain emoji and Cyrillic."""
     for stream in (sys.stdout, sys.stderr):
         try:
-            stream.reconfigure(encoding="utf-8", errors="replace")
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
         except (AttributeError, ValueError):
             pass
 

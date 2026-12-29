@@ -26,9 +26,7 @@ class Severity(str, Enum):
         return _SEVERITY_RANK[self]
 
     @classmethod
-    def parse(
-        cls, value: str | Severity | None, default: Severity | None = None
-    ) -> Severity:
+    def parse(cls, value: str | Severity | None, default: Severity | None = None) -> Severity:
         if isinstance(value, Severity):
             return value
         try:

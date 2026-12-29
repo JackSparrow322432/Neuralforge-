@@ -20,9 +20,7 @@ from pathlib import Path
 
 from src.security.findings import Finding
 
-BENCH_DIR = (
-    Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "security_bench"
-)
+BENCH_DIR = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "security_bench"
 
 
 @dataclass

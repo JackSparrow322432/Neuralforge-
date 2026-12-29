@@ -28,9 +28,7 @@ def safe_extract_zip(archive: Path, dest: Path) -> int:
     with zipfile.ZipFile(archive) as zf:
         members = zf.infolist()
         if len(members) > MAX_MEMBERS:
-            raise UnsafeArchiveError(
-                f"too many files in archive ({len(members)} > {MAX_MEMBERS})"
-            )
+            raise UnsafeArchiveError(f"too many files in archive ({len(members)} > {MAX_MEMBERS})")
         total = sum(m.file_size for m in members)
         compressed = sum(m.compress_size for m in members) or 1
         if total > MAX_TOTAL_BYTES or total / compressed > MAX_RATIO:
