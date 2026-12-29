@@ -5,6 +5,7 @@ python -m src.security scan ./my-repo --triage --lang ru   # + LLM triage (Ollam
 python -m src.security scan . --format sarif --out reports --fail-on high   # CI
 python -m src.security kb-ingest                           # load the CWE KB into Postgres
 python -m src.security serve                               # local web app on 127.0.0.1:8765
+python -m src.security api-key                             # key for the /v1 API
 """
 
 from __future__ import annotations
@@ -68,6 +69,10 @@ def _parser() -> argparse.ArgumentParser:
     w = sub.add_parser("serve", help="local web app (http://127.0.0.1:8765)")
     w.add_argument("--port", type=int, default=8765)
     w.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    w.add_argument("--model", default=None, help="Ollama model for chat and API, e.g. deepseek-r1:14b")
+
+    k = sub.add_parser("api-key", help="show (or --rotate) the local API key")
+    k.add_argument("--rotate", action="store_true", help="create a new key; old clients stop working")
 
     sub.add_parser(
         "kb-ingest",
@@ -158,7 +163,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "serve":
         from src.security.webapp import serve
 
-        serve(port=args.port, open_browser=not args.no_browser)
+        serve(port=args.port, open_browser=not args.no_browser, model=args.model)
+        return 0
+    if args.command == "api-key":
+        from src.security.openai_api import key_file, load_or_create_api_key
+
+        if args.rotate and key_file().is_file():
+            key_file().unlink()
+        print(load_or_create_api_key())
+        print(f"(stored in {key_file()}; base_url http://127.0.0.1:8765/v1)", file=sys.stderr)
         return 0
     return asyncio.run(cmd_kb_ingest())
 

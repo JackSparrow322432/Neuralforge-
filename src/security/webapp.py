@@ -56,6 +56,8 @@ class ChatRequest(BaseModel):
     model: str = ""
     job_id: str = ""  # include this scan's findings as context
     web: bool = False  # allow internet access (five-stage checked)
+    think: bool = False  # let the model reason before answering
+    persona: str = "security"  # "security" | "general"
 
 
 @dataclass
@@ -86,10 +88,14 @@ class Job:
         return data
 
 
-def create_app(token: str | None = None) -> FastAPI:
+def create_app(token: str | None = None, api_key: str | None = None) -> FastAPI:
+    from src.security import openai_api
+
     token = token or secrets.token_urlsafe(24)
+    api_key = api_key or openai_api.load_or_create_api_key()
     app = FastAPI(title="NeuralForge Security AI", docs_url=None, redoc_url=None)
     app.state.token = token
+    app.state.api_key = api_key
     jobs: dict[str, Job] = {}
     lock = threading.Lock()
 
@@ -101,6 +107,10 @@ def create_app(token: str | None = None) -> FastAPI:
         if request.url.path.startswith("/api/"):
             if not secrets.compare_digest(request.headers.get("x-nf-token", ""), token):
                 return JSONResponse({"detail": "Bad or missing token"}, status_code=403)
+        if request.url.path.startswith("/v1/") and request.method != "OPTIONS":
+            denied = openai_api.check_api_key(request, api_key)
+            if denied:
+                return denied
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self' 'unsafe-inline'; "
@@ -229,17 +239,41 @@ def create_app(token: str | None = None) -> FastAPI:
 
     kb_holder: dict = {}
 
+    def get_kb():
+        from src.security.knowledge import LocalKnowledge
+
+        return kb_holder.setdefault("kb", LocalKnowledge())
+
+    openai_api.register(app, api_key, get_kb)
+
+    cors = [o.strip() for o in os.getenv("NF_API_CORS_ORIGINS", "").split(",") if o.strip()]
+    if cors:  # browser apps on this computer, e.g. http://localhost:3000
+        from fastapi.middleware.cors import CORSMiddleware
+
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=cors,
+            allow_methods=["GET", "POST"],
+            allow_headers=["Authorization", "Content-Type"],  # never X-NF-Token
+        )
+
+    @app.get("/api/apikey")
+    def apikey(request: Request) -> dict:
+        port = request.url.port or 8765
+        return {"base_url": f"http://127.0.0.1:{port}/v1", "api_key": api_key, "models": openai_api.PUBLIC_MODELS}
+
     @app.post("/api/chat")
     async def chat(req: ChatRequest):
         from src.security.chat import answer_events, knowledge_for
         from src.security.knowledge import LocalKnowledge
 
-        kb = kb_holder.setdefault("kb", LocalKnowledge())
+        kb = get_kb()
         history = [m.model_dump() for m in req.messages]
         question = next(
             (m["content"] for m in reversed(history) if m["role"] == "user"), ""
         )
-        entries = knowledge_for(question, kb)
+        persona = req.persona if req.persona in {"security", "general"} else "security"
+        entries = knowledge_for(question, kb) if persona == "security" else []
         scan = None
         if req.job_id:
             job = jobs.get(req.job_id)
@@ -251,7 +285,8 @@ def create_app(token: str | None = None) -> FastAPI:
                 ensure_ascii=False,
             ) + "\n"
             async for event in answer_events(
-                history, entries, scan, req.model.strip() or None, req.web
+                history, entries, scan, req.model.strip() or None, req.web,
+                think=req.think, persona=persona,
             ):
                 yield json.dumps(event, ensure_ascii=False) + "\n"
 
@@ -346,16 +381,23 @@ async def _triage(job: Job, root: Path, opts: dict) -> None:
         )
 
 
-def serve(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) -> None:
+def serve(
+    host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True, model: str | None = None
+) -> None:
     import webbrowser
 
     import uvicorn
 
+    from src.security.openai_api import key_file
+
     if host not in {"127.0.0.1", "localhost", "::1"}:
         raise SystemExit("The web app only listens on localhost.")
+    if model:
+        os.environ["NF_LLM_MODEL"] = model
     app = create_app()
     url = f"http://127.0.0.1:{port}/"
-    print(f"Security AI: {url}  (Ctrl+C to stop)")
+    print(f"NeuralForge AI: {url}  (Ctrl+C to stop)")
+    print(f"API (OpenAI/DeepSeek-compatible): {url}v1   key: {key_file()}")
     if open_browser:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     uvicorn.run(app, host=host, port=port, log_level="warning")

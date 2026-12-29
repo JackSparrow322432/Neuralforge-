@@ -72,6 +72,31 @@ curl -X POST http://localhost:8000/api/v1/security/kb/ingest   # CWE KB → pgve
 Suppress a reviewed line with `# nf-sec: ignore <reason>` (or Bandit's `# nosec`);
 exclude paths with `.nfsecignore` (gitignore-style globs).
 
+## Local API (OpenAI / DeepSeek compatible)
+
+`python -m src.security serve [--model deepseek-r1:14b]` also serves `http://127.0.0.1:8765/v1`.
+The key is created on first run in `~/.neuralforge/api_key` (`python -m src.security api-key [--rotate]`).
+
+| model | what it is |
+|---|---|
+| `nf-chat` (= `deepseek-chat`) | general assistant |
+| `nf-reasoner` (= `deepseek-reasoner`) | reasons first; reasoning in `reasoning_content`, like DeepSeek |
+| `nf-security`, `nf-security-reasoner` | security persona + CWE knowledge base |
+| `…-web` | + internet with the five-stage checks; sources appended, `nf_checks` / `nf_sources` in the response |
+| any Ollama model name | that model directly |
+
+```python
+from openai import OpenAI
+client = OpenAI(base_url="http://127.0.0.1:8765/v1", api_key=open(".../api_key").read().strip())
+r = client.chat.completions.create(model="nf-reasoner-web",
+                                   messages=[{"role": "user", "content": "Погода в Алматы?"}])
+print(r.choices[0].message.reasoning_content)   # SDK keeps unknown fields
+print(r.choices[0].message.content)
+```
+
+Only this computer can call it: the server binds 127.0.0.1, rejects foreign `Host` headers and
+requires the key. Browser apps on another local port: `NF_API_CORS_ORIGINS=http://localhost:3000`.
+
 ## Design decisions
 
 | Decision | Why |

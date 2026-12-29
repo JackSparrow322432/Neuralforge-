@@ -119,7 +119,7 @@ def test_answer_events_runs_all_five_stages(monkeypatch):
         )
         return rep
 
-    async def fake_stream(messages, model=None):
+    async def fake_stream(messages, model=None, **kw):
         assert "<web_sources>" in messages[1]["content"]
         yield "Сейчас -3 °C [1]."
 

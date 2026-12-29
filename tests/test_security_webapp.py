@@ -19,7 +19,7 @@ H = {"X-NF-Token": TOKEN}
 
 @pytest.fixture()
 def client():
-    return TestClient(create_app(TOKEN), base_url="http://127.0.0.1:8765")
+    return TestClient(create_app(TOKEN, api_key="test-key"), base_url="http://127.0.0.1:8765")
 
 
 def _events(r):
@@ -51,7 +51,7 @@ def test_api_requires_token(client):
 
 
 def test_rejects_foreign_host_header():
-    c = TestClient(create_app(TOKEN), base_url="http://evil.example:8765")
+    c = TestClient(create_app(TOKEN, api_key="test-key"), base_url="http://evil.example:8765")
     assert c.get("/").status_code == 403
     assert c.get("/api/status", headers=H).status_code == 403
 
@@ -108,7 +108,7 @@ def test_triage_with_dead_llm_is_reported(client, monkeypatch):
 def test_chat_streams_and_grounds(client, monkeypatch):
     seen = {}
 
-    async def fake_stream(messages, model=None):
+    async def fake_stream(messages, model=None, **kw):
         seen["messages"], seen["model"] = messages, model
         for piece in ["SQL-", "инъекция ", "(CWE-89)"]:
             yield piece
@@ -129,7 +129,7 @@ def test_chat_streams_and_grounds(client, monkeypatch):
 def test_chat_includes_scan_as_untrusted_context(client, monkeypatch):
     seen = {}
 
-    async def fake_stream(messages, model=None):
+    async def fake_stream(messages, model=None, **kw):
         seen["messages"] = messages
         yield "ok"
 

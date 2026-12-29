@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Security AI</title>
+<title>NeuralForge AI</title>
 <style>
 :root {
   --bg: #f6f7f9; --panel: #ffffff; --line: #e3e6eb; --text: #16191f; --muted: #5d6573;
@@ -107,6 +107,11 @@ body { display: flex; flex-direction: column; }
 .md > :first-child { margin-top: 0; } .md > :last-child { margin-bottom: 0; }
 .md p { margin: 0 0 10px; } .md ul, .md ol { margin: 0 0 10px; padding-left: 22px; } .md li { margin: 3px 0; }
 .md h3, .md h4 { margin: 16px 0 8px; font-size: 16px; } .md h4 { font-size: 15px; }
+.md .tablewrap { overflow-x: auto; margin: 0 0 12px; }
+.md table.mdt { border-collapse: collapse; font-size: 14px; min-width: 50%; }
+.md .mdt th, .md .mdt td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.md .mdt th { background: var(--code); font-weight: 600; }
+.md hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
 .md code { font-family: var(--mono); font-size: .9em; background: var(--code); border: 1px solid var(--line);
   border-radius: 4px; padding: 0 4px; }
 .md .codebox { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
@@ -156,6 +161,18 @@ body { display: flex; flex-direction: column; }
 .weblinks a { color: var(--accent); text-decoration: none; overflow-wrap: anywhere; }
 .weblinks a:hover { text-decoration: underline; }
 .weblinks .tr { color: var(--muted); }
+.think { border-left: 2px solid var(--line); padding: 2px 0 2px 12px; color: var(--muted); font-size: 14px; }
+.think summary { cursor: pointer; list-style: none; font-size: 13px; user-select: none; }
+.think summary::-webkit-details-marker { display: none; }
+.think summary::before { content: "▸ "; } .think[open] summary::before { content: "▾ "; }
+.think .tt { white-space: pre-wrap; margin-top: 6px; line-height: 1.55; overflow-wrap: anywhere; }
+.apibox { position: fixed; top: 64px; right: 24px; width: min(520px, calc(100vw - 32px)); z-index: 10;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.15); display: grid; gap: 10px; font-size: 14px; }
+.apibox .row { display: grid; grid-template-columns: 90px 1fr auto; gap: 8px; align-items: center; }
+.apibox code { font-family: var(--mono); font-size: 12.5px; background: var(--code); border: 1px solid var(--line);
+  border-radius: 6px; padding: 5px 8px; overflow-wrap: anywhere; }
+.apibox pre { font-size: 12px; }
 @media (max-width: 700px) {
   main { padding: 16px; } .body { padding-left: 14px; }
   .finding summary { grid-template-columns: 70px 1fr; } .badges { grid-column: 1 / -1; justify-content: flex-start; }
@@ -164,24 +181,36 @@ body { display: flex; flex-direction: column; }
 </head>
 <body>
 <header>
-  <h1>Security AI <span>· NeuralForge</span></h1>
+  <h1>NeuralForge <span>· AI</span></h1>
   <nav class="nav">
     <button id="navChat" class="on" type="button">Чат</button>
     <button id="navScan" type="button">Сканер</button>
   </nav>
+  <button class="ghost" id="apiBtn" type="button" style="margin-left:8px">API</button>
   <div class="status">
     <span><i class="dot" id="llmDot"></i><span id="llmText">проверяю LLM…</span></span>
     <span id="toolsText"></span>
   </div>
 </header>
 
+<div class="apibox" id="apiBox" hidden>
+  <div class="label">Свой API (совместим с OpenAI и DeepSeek) — только с этого компьютера</div>
+  <div class="row"><span>base_url</span><code id="apiUrl">…</code><button class="ghost" type="button" data-copy="apiUrl">Копировать</button></div>
+  <div class="row"><span>api_key</span><code id="apiKey">…</code><button class="ghost" type="button" data-copy="apiKey">Копировать</button></div>
+  <div class="row"><span>модели</span><code>nf-chat · nf-reasoner · nf-security · …-web</code><span></span></div>
+  <pre id="apiEx"></pre>
+  <div class="hint">Ключ хранится в файле ~/.neuralforge/api_key. Новый ключ: python -m src.security api-key --rotate</div>
+</div>
+
 <section id="chatView">
   <div class="msgs" id="msgs"><div class="col" id="thread"></div></div>
   <div class="composer"><div class="col">
     <div class="cbox">
-      <textarea id="input" rows="1" placeholder="Спросите Security AI… (Enter — отправить, Shift+Enter — новая строка)"></textarea>
+      <textarea id="input" rows="1" placeholder="Напишите сообщение… (Enter — отправить, Shift+Enter — новая строка)"></textarea>
       <div class="crow">
         <select id="chatModel" title="Модель"></select>
+        <select id="persona" title="Режим"><option value="general">Ассистент</option><option value="security">Безопасность</option></select>
+        <label class="webtoggle" id="thinkToggle" title="Модель сначала рассуждает, потом отвечает (дольше, но точнее)"><input type="checkbox" id="think">🧠 Рассуждение</label>
         <label class="webtoggle" id="webToggle" title="Разрешить поиск в интернете с 5-этапной проверкой"><input type="checkbox" id="web">🌐 Интернет</label>
         <label class="check" id="scanCtxLabel" hidden><input type="checkbox" id="scanCtx"> <span id="scanCtxText">учитывать последний скан</span></label>
         <span class="sp"></span>
@@ -520,13 +549,42 @@ function codeBox(lang, code) {
   };
   return el("div", { class: "codebox" }, el("div", { class: "codebar" }, el("span", { text: lang || "код" }), copy), el("pre", { text: code.replace(/\n$/, "") }));
 }
+function splitRow(line) {
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+}
+function tableNode(rows) {
+  const head = splitRow(rows[0]);
+  const t = el("table", { class: "mdt" });
+  const tr = el("tr");
+  for (const c of head) { const th = el("th"); inline(c, th); tr.append(th); }
+  t.append(el("thead", {}, tr));
+  const tb = el("tbody");
+  for (const r of rows.slice(2)) {
+    const row = el("tr");
+    const cells = splitRow(r);
+    for (let i = 0; i < head.length; i++) { const td = el("td"); inline(cells[i] || "", td); row.append(td); }
+    tb.append(row);
+  }
+  t.append(tb);
+  return el("div", { class: "tablewrap" }, t);
+}
 function textBlocks(text, frag) {
   let para = null, list = null;
   const close = () => { para = null; list = null; };
-  for (const line of text.split("\n")) {
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {
+      const rows = [line, lines[i + 1]];
+      i += 2;
+      while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(lines[i++]);
+      i--;
+      close(); frag.append(tableNode(rows)); continue;
+    }
     const h = line.match(/^(#{1,4})\s+(.*)$/);
     const li = line.match(/^\s*([-*•]|\d+[.)])\s+(.*)$/);
     if (!line.trim()) { close(); continue; }
+    if (/^\s*(---+|\*\*\*+)\s*$/.test(line)) { close(); frag.append(el("hr")); continue; }
     if (h) { close(); const n = el(h[1].length <= 2 ? "h3" : "h4"); inline(h[2], n); frag.append(n); continue; }
     if (li) {
       const ordered = /\d/.test(li[1]);
@@ -557,9 +615,19 @@ function msgNode(m, live = false) {
   if (m.role === "user") return el("div", { class: "msg user" }, el("div", { class: "bubble", text: m.content }));
   const body = md(m.content || "");
   if (live) body.classList.add("cursor");
-  const node = el("div", { class: "msg assistant" }, el("div", { class: "who", text: "SECURITY AI" + (m.model ? " · " + m.model : "") }));
+  const node = el("div", { class: "msg assistant" }, el("div", { class: "who", text: (m.persona === "security" ? "SECURITY AI" : "NEURALFORGE") + (m.model ? " · " + m.model : "") }));
   if (m.stages && m.stages.length) node.append(checksNode(m, live));
-  if (live && m.status && !m.content) node.append(el("div", { class: "statusline", text: m.status }));
+  if (m.thinking) {
+    const thinkingNow = live && !m.content;
+    const secs = m.thinkSecs ? ` ${m.thinkSecs} с` : "";
+    const d = el("details", { class: "think" },
+      el("summary", { text: thinkingNow ? "Рассуждаю…" : `Ход рассуждений${secs ? " ·" + secs : ""}` }),
+      el("div", { class: "tt", text: m.thinking }));
+    if (thinkingNow || m.openThink) d.open = true;
+    d.addEventListener("toggle", () => { if (!(live && !m.content)) m.openThink = d.open; });
+    node.append(d);
+  }
+  if (live && m.status && !m.content && !m.thinking) node.append(el("div", { class: "statusline", text: m.status }));
   node.append(body);
   if (m.web && m.web.length) {
     const wl = el("div", { class: "weblinks" }, el("div", { class: "label", text: "Источники из интернета" }));
@@ -603,8 +671,8 @@ function renderChat() {
       sug.append(b);
     }
     t.append(el("div", { class: "welcome" },
-      el("h2", { text: "Чем помочь с безопасностью?" }),
-      el("p", { text: "Спросите об уязвимости, вставьте код на проверку или обсудите результаты скана." }), sug));
+      el("h2", { text: "Чем могу помочь?" }),
+      el("p", { text: "Спросите что угодно. «Безопасность» — режим для кода и уязвимостей, «🧠 Рассуждение» — подумать перед ответом, «🌐 Интернет» — свежие данные с проверкой." }), sug));
     return;
   }
   state.chat.forEach((m, i) => t.append(msgNode(m, state.streaming && i === state.chat.length - 1)));
@@ -621,7 +689,7 @@ async function send() {
   const model = $("chatModel").value; remember("chatModel", model);
   const useScan = state.lastScan && $("scanCtx").checked;
   state.chat.push({ role: "user", content: text });
-  const reply = { role: "assistant", content: "", model, sources: [], stages: [], web: [], status: $("web").checked ? "Решаю, нужен ли интернет…" : "", scan: useScan ? state.lastScan.target.split(/[\\/]/).filter(Boolean).pop() : "" };
+  const reply = { role: "assistant", content: "", thinking: "", persona: $("persona").value, model, sources: [], stages: [], web: [], status: $("web").checked ? "Решаю, нужен ли интернет…" : ($("think").checked ? "Рассуждаю…" : "Печатаю…"), scan: useScan ? state.lastScan.target.split(/[\\/]/).filter(Boolean).pop() : "" };
   state.chat.push(reply);
   const ctrl = new AbortController(); state.streaming = ctrl;
   $("send").textContent = "■"; $("send").title = "Остановить";
@@ -630,7 +698,7 @@ async function send() {
     const history = state.chat.slice(0, -1).filter((m) => m.content).map(({ role, content }) => ({ role, content }));
     const r = await api("/api/chat", {
       method: "POST", signal: ctrl.signal, headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history, model, job_id: useScan ? state.lastScan.id : "", web: $("web").checked }),
+      body: JSON.stringify({ messages: history, model, job_id: useScan ? state.lastScan.id : "", web: $("web").checked, think: $("think").checked, persona: $("persona").value }),
     });
     const reader = r.body.getReader(); const dec = new TextDecoder();
     let buf = "", pending = false;
@@ -639,7 +707,11 @@ async function send() {
       else if (ev.type === "status") reply.status = ev.text;
       else if (ev.type === "stage") reply.stages = [...(reply.stages || []).filter((x) => x.n !== ev.n), ev].sort((a, b) => a.n - b.n);
       else if (ev.type === "sources") reply.web = ev.items;
-      else if (ev.type === "text") reply.content += ev.text;
+      else if (ev.type === "thinking") { reply.thinking = (reply.thinking || "") + ev.text; reply._t0 = reply._t0 || Date.now(); }
+      else if (ev.type === "text") {
+        if (reply._t0 && !reply.thinkSecs) reply.thinkSecs = Math.max(1, Math.round((Date.now() - reply._t0) / 1000));
+        reply.content += ev.text;
+      }
     };
     for (;;) {
       const { value, done } = await reader.read();
@@ -656,6 +728,7 @@ async function send() {
     if (e.name !== "AbortError") reply.content += (reply.content ? "\n\n" : "") + "⚠ " + e.message;
     else reply.content += reply.content ? "" : "(остановлено)";
   } finally {
+    delete reply._t0;
     state.streaming = null; $("send").textContent = "↑"; $("send").title = "Отправить";
     renderChat(); saveChat();
   }
@@ -664,6 +737,32 @@ $("send").onclick = send;
 function syncWeb() { $("webToggle").classList.toggle("on", $("web").checked); remember("web", $("web").checked ? "1" : "0"); }
 $("web").checked = recall("web") === "1"; syncWeb();
 $("web").addEventListener("change", syncWeb);
+function syncThink() { $("thinkToggle").classList.toggle("on", $("think").checked); remember("think", $("think").checked ? "1" : "0"); }
+$("think").checked = recall("think") === "1"; syncThink();
+$("think").addEventListener("change", syncThink);
+$("persona").value = recall("persona") || "general";
+$("persona").onchange = () => remember("persona", $("persona").value);
+
+$("apiBtn").onclick = async () => {
+  const box = $("apiBox");
+  if (!box.hidden) { box.hidden = true; return; }
+  try {
+    const a = await (await api("/api/apikey")).json();
+    $("apiUrl").textContent = a.base_url; $("apiKey").textContent = a.api_key;
+    $("apiEx").textContent =
+`from openai import OpenAI
+client = OpenAI(base_url="${a.base_url}", api_key="${a.api_key}")
+r = client.chat.completions.create(model="nf-reasoner-web",
+    messages=[{"role": "user", "content": "Какая погода в Алматы?"}])
+print(r.choices[0].message.content)`;
+    box.hidden = false;
+  } catch (e) { alert(e.message); }
+};
+for (const b of document.querySelectorAll("[data-copy]")) b.onclick = async () => {
+  try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = "Скопировано"; }
+  catch { b.textContent = "Не удалось"; }
+  setTimeout(() => (b.textContent = "Копировать"), 1500);
+};
 $("input").addEventListener("input", autosize);
 $("input").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!state.streaming) send(); }
